@@ -109,7 +109,10 @@ cinematic page transitions. These would compete with the user's task.
 **Overview:** contextual title, outstanding balance for selected due month, paid/total,
 nearest outstanding due date across periods, pending-source callout, month picker and
 outstanding-first list, then reminder status. Keep total remaining across all periods
-as a quiet ledger footnote. Default filter: not fully paid. Overdue items from other
+above the monthly summary with direct buttons for other due months, so the owner
+understands why monthly and total balances differ. Include a collapsible three-step
+guide: check the due date, pay in the bank app, record the paid amount here.
+Default filter: not fully paid. Overdue items from other
 months remain visible in a clearly separate attention section.
 
 **Statement inbox:** explain source → check → schedule. Show pending count, source,

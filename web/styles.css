@@ -399,6 +399,79 @@ svg {
 .text-button.danger {
   color: var(--accent);
 }
+.usage-guide {
+  margin-bottom: 24px;
+  border-block: 1px solid var(--line);
+  color: var(--ink);
+}
+.usage-guide summary {
+  min-height: 44px;
+  padding-block: 12px;
+  cursor: pointer;
+  font-weight: 500;
+  line-height: 1.6;
+}
+.usage-guide ol {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  list-style: none;
+  padding: 4px 0 16px;
+  margin: 0;
+}
+.usage-guide li strong,
+.usage-guide li span {
+  display: block;
+  line-height: 1.6;
+}
+.usage-guide li span,
+.usage-guide > p {
+  color: var(--muted);
+  font-size: 14px;
+}
+.usage-guide > p {
+  padding-bottom: 16px;
+}
+.balance-context {
+  margin-bottom: 24px;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--line);
+}
+.balance-context > div:first-child {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+}
+.balance-context strong {
+  font-family: var(--mono);
+  font-size: clamp(20px, 3vw, 28px);
+  font-weight: 500;
+}
+.balance-context > p {
+  margin-top: 8px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.other-months {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.other-months .button {
+  white-space: normal;
+  text-align: left;
+  max-width: 100%;
+  line-height: 1.6;
+}
+@media (max-width: 767px) {
+  .usage-guide ol {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}
 .workspace-heading {
   display: flex;
   align-items: center;
