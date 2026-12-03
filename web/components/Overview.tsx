@@ -98,7 +98,7 @@ export function Overview({
         </button>
       </div>
 
-      <details className="usage-guide" open>
+      <details className="usage-guide">
         <summary>Cách dùng: xem hạn → trả qua ngân hàng → ghi đã trả</summary>
         <ol>
           <li><strong>1. Xem khoản cần trả</strong><span>Chọn tháng để xem số tiền và hạn trả của từng thẻ.</span></li>

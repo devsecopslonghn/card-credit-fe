@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 
 test("public access opens directly and separates total debt from another due month", async ({page}) => {
+  await page.setViewportSize({width: 390, height: 844});
   const base = await (await page.request.get("/api/state")).json();
   const statements = [
     {id: "dec", cardId: "card-dec", cardName: "December card", bank: "Bank A", last4: "1111", statementDate: "2026-12-15", dueDate: "2026-12-30", amount: 1000000, remaining: 1000000, paid: 0, minimum: null, sourceId: null, createdAt: "2026-12-03"},
@@ -12,8 +13,10 @@ test("public access opens directly and separates total debt from another due mon
   await expect(page.getByRole("heading", {name: "Thanh toán tháng này"})).toBeVisible();
   await expect(page.getByLabel("Mật khẩu của bạn")).toHaveCount(0);
   await expect(page.getByRole("button", {name: "Đăng xuất"})).toHaveCount(0);
-  await expect(page.getByText("Không yêu cầu đăng nhập")).toBeVisible();
+  await expect(page.locator(".profile small")).toHaveText("Không yêu cầu đăng nhập");
+  await page.locator(".usage-guide summary").click();
   await expect(page.getByText("2. Trả qua app ngân hàng")).toBeVisible();
+  await page.locator(".usage-guide summary").click();
   await expect(page.getByRole("region", {name: "Tổng các khoản cần trả"})).toContainText("3.000.000");
   await expect(page.getByRole("region", {name: "Tổng kết tháng"})).toContainText("1.000.000");
   await page.getByRole("button", {name: /Xem tháng 1\/2027/}).click();
@@ -22,6 +25,7 @@ test("public access opens directly and separates total debt from another due mon
   await expect(page.locator(".statements-panel .statement-row")).toContainText("January card");
   await expect(page.getByRole("region", {name: "Tổng kết tháng"})).toContainText("2.000.000");
   await expect(page.getByRole("region", {name: "Tổng các khoản cần trả"})).toContainText("3.000.000");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
 test("login keeps a retryable form when initial data cannot load", async ({
