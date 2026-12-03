@@ -43,6 +43,7 @@ import {
 } from "../shared/domain.js";
 
 type Page = "overview" | "inbox" | "settings";
+type Session = { authenticated: boolean; demo: boolean; publicAccess?: boolean };
 type ModalState =
   | { kind: "import" }
   | { kind: "card" }
@@ -98,10 +99,7 @@ function Modal({
   );
 }
 export function App() {
-  const [session, setSession] = useState<{
-    authenticated: boolean;
-    demo: boolean;
-  } | null>(null);
+  const [session, setSession] = useState<Session | null>(null);
   const [state, setState] = useState<AppState | null>(null);
   const [page, setPage] = useState<Page>("overview");
   const [modal, setModal] = useState<ModalState>(null);
@@ -112,7 +110,7 @@ export function App() {
     setState(await api<AppState>("/state"));
   }
   useEffect(() => {
-    api<{ authenticated: boolean; demo: boolean }>("/session")
+    api<Session>("/session")
       .then((s) => {
         setSession(s);
         if (s.authenticated) void load().catch((e) => setError(e.message));
@@ -241,10 +239,12 @@ export function App() {
             <div>
               <strong>Không gian của bạn</strong>
               <small>
-                {data.demo ? "Chế độ dùng thử" : "Không gian riêng tư"}
+                {session.publicAccess
+                  ? "Không yêu cầu đăng nhập"
+                  : data.demo ? "Chế độ dùng thử" : "Không gian riêng tư"}
               </small>
             </div>
-            {!data.demo && (
+            {!data.demo && !session.publicAccess && (
               <button
                 className="icon-button"
                 aria-label="Đăng xuất"

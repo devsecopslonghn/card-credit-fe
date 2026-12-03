@@ -7,7 +7,6 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleAlert,
-  CreditCard,
   FileCheck2,
   Inbox,
   Plus,
@@ -48,6 +47,9 @@ export function Overview({
     (sum, s) => sum + s.remaining,
     0,
   );
+  const otherMonths = [...new Set(state.statements
+    .filter(s => s.remaining > 0 && !s.dueDate.startsWith(month))
+    .map(s => s.dueDate.slice(0, 7)))].sort();
   const next = state.statements
     .filter((s) => s.remaining > 0)
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0];
@@ -95,6 +97,27 @@ export function Overview({
           Nhập sao kê
         </button>
       </div>
+
+      <details className="usage-guide">
+        <summary>Cách dùng: xem hạn → trả qua ngân hàng → ghi đã trả</summary>
+        <ol>
+          <li><strong>1. Xem khoản cần trả</strong><span>Chọn tháng để xem số tiền và hạn trả của từng thẻ.</span></li>
+          <li><strong>2. Trả qua app ngân hàng</strong><span>Thanh toán thẻ như bình thường trong app ngân hàng của bạn.</span></li>
+          <li><strong>3. Quay lại ghi đã trả</strong><span>Bấm “Ghi nhận trả” ở thẻ tương ứng, nhập số tiền đã trả rồi lưu.</span></li>
+        </ol>
+        <p>Có sao kê mới: bấm “Nhập sao kê” và kiểm tra thông tin trước khi xác nhận.</p>
+      </details>
+
+      <section className="balance-context" aria-label="Tổng các khoản cần trả">
+        <div><span>Tổng còn cần trả ở mọi tháng</span><strong>{money(allRemaining)}</strong></div>
+        <p>Bên dưới chỉ hiển thị các khoản đến hạn trong tháng bạn chọn.</p>
+        {otherMonths.length > 0 && <div className="other-months">
+          {otherMonths.map(value => <button key={value} className="button secondary" onClick={() => { setMonth(value); setFilter("unpaid"); }}>
+            Xem tháng {Number(value.slice(5))}/{value.slice(0, 4)} · {money(state.statements.filter(s => s.dueDate.startsWith(value)).reduce((sum, s) => sum + s.remaining, 0))}
+            <ArrowRight size={15} />
+          </button>)}
+        </div>}
+      </section>
 
       <div className="workspace-heading">
         <div className="month-picker">
@@ -389,13 +412,6 @@ export function Overview({
             </button>
           </div>
         )}
-        <div className="ledger-footnote">
-          <span>
-            <CreditCard size={15} />
-            Còn cần trả ở tất cả các kỳ
-          </span>
-          <strong>{money(allRemaining)}</strong>
-        </div>
       </section>
       <div className="reassurance">
         <Bell size={16} />
