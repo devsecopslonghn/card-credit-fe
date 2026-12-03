@@ -1,5 +1,4 @@
-import { defineConfig } from "vite";
-import react from "@vitejs/plugin-react";
-import path from "node:path";
-
-export default defineConfig({ plugins: [react()], resolve: { alias: { "@": path.resolve(__dirname, "./src") } }, server: { port: 3000 } });
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+const proxy = { '/api': process.env.API_PROXY_TARGET || 'http://127.0.0.1:4310' };
+export default defineConfig({ plugins: [react()], server: { proxy }, preview: { proxy }, build: { outDir: 'dist' } });
