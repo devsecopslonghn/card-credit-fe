@@ -1,22 +1,11 @@
-# card-credit-fe working agreement
+# Card Credit v2 frontend
 
-This repository owns the React/Vite frontend, browser clients, static catalog
-assets and the frontend container image. API contracts are consumed through
-the explicit HTTP boundary; `src/contracts` contains only the FE validation
-schemas needed at runtime and is not a cross-repository source dependency.
-
-Run the lightweight gate before handoff:
-
-```bash
-./.agent/gates/verify.sh
-```
-
-The gate covers shared-contract validation, frontend typecheck, lint, critical
-tests and production build. Do not put backend/domain persistence logic here.
-Image publishing and chart tag propagation are performed by `.github/workflows/ci.yml`.
-
-The production image is static-only: Vite emits the SPA into `dist/`, and
-the unprivileged Nginx runtime serves it on port 8080. Nginx owns SPA fallback, `/health`, immutable asset
-caching and the `/api/` proxy to the backend. Client-side React Router preserves
-dynamic routes such as `/cards/:id`; the client bootstraps auth from
-`/api/auth/me`.
+Own React/Vite UI, self-hosted fonts, design system and unprivileged Nginx image.
+Do not put persistence or backend services in this repo. shared/domain.ts mirrors
+the BE HTTP DTO/schema; keep it identical to card-credit-be/shared/domain.ts.
+Follow DESIGN.md. Run npm ci, install the sibling BE dependencies, then
+./.agent/gates/verify.sh. Browser tests use a disposable SQLite DB via BACKEND_DIR;
+they never alter the preview or production data. Node 24.12–24.x.
+Nginx serves on 8080 and proxies /api to BACKEND_UPSTREAM. Public APP_ORIGIN is
+configured in the BE. CI publishes/scans the image and records immutable release
+metadata; chart version changes go through a separate PR, never a legacy auto-update.
