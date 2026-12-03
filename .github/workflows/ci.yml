@@ -28,7 +28,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: devsecopslonghn/card-credit-be
-          ref: master
+          # Pin the paired v2 API revision tested by this frontend release.
+          ref: f3e9a44c8fbb6bff44ad149690ed7aef6762584f
           path: backend-ci
           persist-credentials: false
       - run: npm ci --include=optional
