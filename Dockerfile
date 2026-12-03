@@ -5,7 +5,7 @@ RUN npm ci --include=optional --no-fund
 COPY . .
 RUN npm run typecheck && npm run build
 
-FROM nginxinc/nginx-unprivileged:stable-alpine
+FROM nginx/nginx-unprivileged:mainline-alpine
 USER root
 RUN apk upgrade --no-cache
 ENV BACKEND_UPSTREAM=card-credit-backend:4310
