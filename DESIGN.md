@@ -134,3 +134,16 @@ history and deliberate undo. "Record paid amount" is distinct from sending money
 Apply this document to Stitch prompts and to local implementation. This session uses
 the skill's design-system workflow and local code; no external Stitch generation is
 claimed or required for this implementation.
+
+## 9. Statement review and correction
+
+The earliest day includes every unpaid statement due that day. Keep the total
+across months above the selected month and links to other months below the
+summary so the selected balance and next date are visible on phones.
+From any payment row show the statement date, original amount, recorded total,
+remainder, issuer minimum when supplied and the available source. Preview the
+new remainder before recording or reversing a payment. Keep voided rows visible.
+
+This supersedes the statement-related design in [proposal #10](https://github.com/devsecopslonghn/card-credit-fe/pull/10).
+Its cash ledger, purchases, receivables, rewards and historical Mongo reconciliation
+fall outside the statement-first [v2 scope](https://github.com/devsecopslonghn/card-credit-be/blob/5a2b7432ad852ae1da7990517396c58066067531/docs/REBUILD.md).

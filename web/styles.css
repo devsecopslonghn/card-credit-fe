@@ -2685,3 +2685,85 @@ input[type="checkbox"] {
     scroll-behavior: auto !important;
   }
 }
+
+.hero-panel { container-type: inline-size; }
+.hero-money {
+  font-size: min(clamp(2.3rem, 4.8vw, 4rem), calc(162cqw / var(--digits)));
+}
+.hero-ledger > div, .amount-cell, .next-card > div, .payment-summary > div,
+.payment-history > div, .saved-card > div, .draft-info, .draft-actions {
+  min-width: 0;
+}
+.hero-ledger strong, .amount-cell > strong, .amount-cell small, .next-card,
+.card-identity small, .next-payment, .balance-context strong, .saved-card,
+.payment-summary, .payment-history, .review-warning, .delivery-row, .draft-card {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.due-item + .due-item { margin-top: 18px; }
+.due-total, .impact {
+  font-weight: 550;
+  line-height: 1.6;
+  margin-bottom: 16px;
+}
+.next-payment .text-button, .next-card small, .next-focus > div:last-child p,
+.card-identity small, .amount-cell small, .due-cell small, .payment-summary small,
+.payment-history small, .source-caption, .reminder-status { font-size: 14px; }
+.balance-detail { margin-bottom: 24px; }
+.balance-detail p { color: var(--muted); line-height: 1.6; }
+.balance-detail dl { margin-block: 10px; }
+.balance-detail dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  line-height: 1.8;
+  gap: 0 12px;
+}
+.balance-detail dd { margin: 0; font-family: var(--mono); }
+.balance-detail dl > div:last-child {
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+  margin-top: 6px;
+  font-weight: 550;
+}
+.balance-detail details { margin-top: 14px; padding-block: 5px; }
+.processed-source { grid-column: 1/-1; min-width: 0; padding-block: 5px; }
+.payment-history { flex-wrap: wrap; }
+.payment-history button { white-space: normal; text-align: left; }
+@container (max-width: 425px) {
+  .hero-ledger { grid-template-columns: 1fr; gap: 12px; }
+  .hero-ledger > div + div { border-left: none; padding-left: 0; }
+}
+
+.overview-title { margin-bottom: 12px; }
+.balance-context { padding: 10px 0 14px; margin-bottom: 16px; }
+.balance-context > div:first-child { justify-content: flex-start; gap: 6px 16px; }
+.balance-context strong { font-size: 18px; }
+.usage-guide { margin-top: 18px; }
+.month-picker label { display: grid; min-width: 0; }
+.month-picker input, .month-label { grid-area: 1 / 1; }
+.month-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  pointer-events: none;
+}
+.month-picker input:not(:focus) { opacity: 0; cursor: pointer; }
+.month-picker label:focus-within .month-label { visibility: hidden; }
+@media (max-width: 767px) {
+  .overview-title { gap: 12px; margin-bottom: 6px; }
+  .balance-context { margin-bottom: 12px; padding-block: 8px; }
+  .balance-context > div:first-child { justify-content: space-between; }
+  .hero-panel, .next-panel { padding: 18px; }
+  .hero-money { margin-block: 14px 8px; }
+  .hero-progress { margin-block: 14px; }
+  .hero-ledger { gap: 8px; }
+  .hero-ledger > div { flex-wrap: wrap; gap: 6px; }
+  .hero-ledger strong { font-size: 15px; }
+  .hero-ledger span { font-size: 14px; }
+  .next-focus { margin-block: 14px; }
+  .next-card { padding-bottom: 12px; }
+  .next-payment { padding-top: 4px; }
+  .demo-banner { margin: 0; font-size: 14px; }
+}

@@ -24,4 +24,4 @@ payments/undo, login retry and 320–1440px layouts. Demo seed never reaches liv
 
 CI validates browsers, scans and publishes the exact scanned image on master push.
 Use the release-metadata artifact (SHA/digest) in the v2/ chart directory of
-card-credit-helm-chart. The legacy live root chart is not automatically changed.
+card-credit-helm-chart. The root chart is historical. Neither publication nor local acceptance restores a retired application.
