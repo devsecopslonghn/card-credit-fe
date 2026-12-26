@@ -21,6 +21,7 @@ import { BankMark, Badge, StatementRow } from "./StatementRow.js";
 
 export function Overview({
   state,
+  initialMonth,
   onImport,
   onManual,
   onPay,
@@ -29,6 +30,7 @@ export function Overview({
   onSettings,
 }: {
   state: AppState;
+  initialMonth?: string;
   onImport: () => void;
   onManual: () => void;
   onPay: (s: Statement) => void;
@@ -36,7 +38,7 @@ export function Overview({
   onAddCard: () => void;
   onSettings: () => void;
 }) {
-  const [month, setMonth] = useState(state.today.slice(0, 7));
+  const [month, setMonth] = useState(initialMonth ?? state.today.slice(0, 7));
   const [filter, setFilter] = useState("unpaid");
   const monthly = state.statements.filter((s) => s.dueDate.startsWith(month));
   const total = monthly.reduce((sum, s) => sum + s.amount, 0);
@@ -53,6 +55,7 @@ export function Overview({
   const next = state.statements
     .filter((s) => s.remaining > 0)
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0];
+  const sameDay = state.statements.filter(s => s.remaining > 0 && s.dueDate === next?.dueDate);
   const pending = state.drafts.filter((d) => d.status === "pending").length;
   const overdueOther = state.statements.filter(
     (s) =>
@@ -78,19 +81,15 @@ export function Overview({
   function changeMonth(offset: number) {
     const d = new Date(`${month}-01T00:00:00Z`);
     d.setUTCMonth(d.getUTCMonth() + offset);
+    if (d.getUTCFullYear() < 1 || d.getUTCFullYear() > 9999) return;
     setMonth(d.toISOString().slice(0, 7));
+    setFilter("unpaid");
   }
   return (
     <>
-      <div className="page-heading">
+      <div className="page-heading overview-title">
         <div>
-          <p className="eyebrow">
-            SỔ THẺ CÁ NHÂN <span>/</span> TỔNG QUAN
-          </p>
-          <h1>Thanh toán tháng này</h1>
-          <p className="subtle">
-            Một nơi để biết cần trả bao nhiêu, trước ngày nào.
-          </p>
+          <h1>{month === state.today.slice(0, 7) ? "Thanh toán tháng này" : `Thanh toán tháng ${Number(month.slice(5))}/${month.slice(0, 4)}`}</h1>
         </div>
         <button className="button primary" onClick={onImport}>
           <Plus size={18} />
@@ -98,25 +97,8 @@ export function Overview({
         </button>
       </div>
 
-      <details className="usage-guide">
-        <summary>Cách dùng: xem hạn → trả qua ngân hàng → ghi đã trả</summary>
-        <ol>
-          <li><strong>1. Xem khoản cần trả</strong><span>Chọn tháng để xem số tiền và hạn trả của từng thẻ.</span></li>
-          <li><strong>2. Trả qua app ngân hàng</strong><span>Thanh toán thẻ như bình thường trong app ngân hàng của bạn.</span></li>
-          <li><strong>3. Quay lại ghi đã trả</strong><span>Bấm “Ghi nhận trả” ở thẻ tương ứng, nhập số tiền đã trả rồi lưu.</span></li>
-        </ol>
-        <p>Có sao kê mới: bấm “Nhập sao kê” và kiểm tra thông tin trước khi xác nhận.</p>
-      </details>
-
       <section className="balance-context" aria-label="Tổng các khoản cần trả">
-        <div><span>Tổng còn cần trả ở mọi tháng</span><strong>{money(allRemaining)}</strong></div>
-        <p>Bên dưới chỉ hiển thị các khoản đến hạn trong tháng bạn chọn.</p>
-        {otherMonths.length > 0 && <div className="other-months">
-          {otherMonths.map(value => <button key={value} className="button secondary" onClick={() => { setMonth(value); setFilter("unpaid"); }}>
-            Xem tháng {Number(value.slice(5))}/{value.slice(0, 4)} · {money(state.statements.filter(s => s.dueDate.startsWith(value)).reduce((sum, s) => sum + s.remaining, 0))}
-            <ArrowRight size={15} />
-          </button>)}
-        </div>}
+        <div><span>Còn trả mọi tháng</span><strong>{money(allRemaining)}</strong></div>
       </section>
 
       <div className="workspace-heading">
@@ -129,12 +111,18 @@ export function Overview({
             <ChevronLeft size={18} />
           </button>
           <label>
+            <span className="month-label" aria-hidden="true">{monthLabel}<CalendarDays size={15} /></span>
             <span className="sr-only">Tháng thanh toán</span>
             <input
               type="month"
+              min="0001-01"
+              max="9999-12"
               value={month}
               onChange={(e) => {
-                if (e.target.value) setMonth(e.target.value);
+                if (/^\d{4}-\d{2}$/.test(e.target.value)) {
+                  setMonth(e.target.value);
+                  setFilter("unpaid");
+                }
               }}
             />
           </label>
@@ -162,7 +150,7 @@ export function Overview({
             <span className="section-kicker">CÒN CẦN THANH TOÁN</span>
             <span className="summary-period">{monthLabel}</span>
           </div>
-          <div className="hero-money">{money(remaining)}</div>
+          <div className="hero-money" style={{ "--digits": money(remaining).length } as React.CSSProperties}>{money(remaining)}</div>
           <p className="hero-caption">
             {completed ? (
               <>
@@ -236,23 +224,26 @@ export function Overview({
                   </p>
                 </div>
               </div>
-              <div className="next-card">
-                <BankMark bank={next.bank} />
-                <div>
-                  <strong>
-                    {next.bank}
-                    <span>•• {next.last4}</span>
-                  </strong>
-                  <small>{next.cardName}</small>
+              {sameDay.length > 1 && <p className="due-total">
+                {sameDay.length} khoản cùng hạn · {money(sameDay.reduce((sum, item) => sum + item.remaining, 0))}
+              </p>}
+              {sameDay.map(item => (
+                <div key={item.id} className="due-item">
+                  <div className="next-card">
+                    <BankMark bank={item.bank} />
+                    <div>
+                      <strong>{item.bank}<span>•• {item.last4}</span></strong>
+                      <small>{item.cardName}</small>
+                    </div>
+                  </div>
+                  <div className="next-payment">
+                    <strong>{money(item.remaining)}</strong>
+                    <button className="text-button" onClick={() => onPay(item)}>
+                      Ghi nhận đã trả <ArrowRight size={16} />
+                    </button>
+                  </div>
                 </div>
-              </div>
-              <div className="next-payment">
-                <strong>{money(next.remaining)}</strong>
-                <button className="text-button" onClick={() => onPay(next)}>
-                  Ghi nhận đã trả
-                  <ArrowRight size={16} />
-                </button>
-              </div>
+              ))}
             </>
           ) : (
             <div className="all-clear">
@@ -278,6 +269,23 @@ export function Overview({
         </section>
       </div>
 
+        {otherMonths.length > 0 && <div className="other-months">
+          {otherMonths.map(value => <button key={value} className="button secondary" onClick={() => { setMonth(value); setFilter("unpaid"); }}>
+            Xem tháng {Number(value.slice(5))}/{value.slice(0, 4)} · {money(state.statements.filter(s => s.dueDate.startsWith(value)).reduce((sum, s) => sum + s.remaining, 0))}
+            <ArrowRight size={15} />
+          </button>)}
+        </div>}
+
+      <details className="usage-guide">
+        <summary>Cách ghi sổ sau khi trả qua ngân hàng</summary>
+        <ol>
+          <li><strong>1. Xem khoản cần trả</strong><span>Chọn tháng để xem số tiền và hạn trả của từng thẻ.</span></li>
+          <li><strong>2. Trả qua app ngân hàng</strong><span>Thanh toán thẻ như bình thường trong app ngân hàng của bạn.</span></li>
+          <li><strong>3. Quay lại ghi đã trả</strong><span>Bấm “Ghi nhận trả” ở thẻ tương ứng, nhập số tiền đã trả rồi lưu.</span></li>
+        </ol>
+        <p>Số còn trả của tháng bằng tổng sao kê đến hạn trong tháng trừ các khoản đã ghi nhận. Tổng mọi tháng bao gồm cả các khoản quá hạn.</p>
+      </details>
+
       {pending > 0 && (
         <button className="inbox-callout" onClick={onInbox}>
           <span className="callout-icon">
@@ -302,7 +310,7 @@ export function Overview({
             <CircleAlert size={19} />
             <div>
               <h2>{overdueOther.length} khoản quá hạn ngoài tháng đang xem</h2>
-              <p>Các khoản này vẫn được nhắc đến khi trả đủ.</p>
+              <p>Đã tính vào tổng mọi tháng, tách riêng khỏi số tiền tháng đang xem.</p>
             </div>
           </div>
           {overdueOther.map((s, i) => (

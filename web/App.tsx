@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 import { api, post } from "./api.js";
 import {
+  TIMEZONE,
   formatMoney,
   formatDate,
   type AppState,
@@ -51,6 +52,11 @@ type ModalState =
   | { kind: "payment"; statement: Statement }
   | null;
 const money = formatMoney;
+const sandbox = document.querySelector('meta[name="card-credit-sandbox"]') !== null;
+function paymentKey() {
+  // Also available on private HTTP previews where randomUUID is unavailable.
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
+}
 
 function Modal({
   title,
@@ -102,6 +108,7 @@ export function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [state, setState] = useState<AppState | null>(null);
   const [page, setPage] = useState<Page>("overview");
+  const [dueMonth, setDueMonth] = useState<string>();
   const [modal, setModal] = useState<ModalState>(null);
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
@@ -124,17 +131,22 @@ export function App() {
   }, [toast]);
   async function perform(
     work: () => Promise<unknown>,
-    message: string,
+    message: string | ((result: unknown) => string),
     close = true,
   ) {
     if (busy) return false;
     setBusy(true);
     setError("");
     try {
-      await work();
+      const result = await work();
       if (close) setModal(null);
-      await load();
-      setToast(message);
+      try {
+        await load();
+      } catch {
+        setError("Máy chủ đã nhận yêu cầu. Tải lại trang để kiểm tra dữ liệu mới trước khi tiếp tục.");
+        return false;
+      }
+      setToast(typeof message === "string" ? message : message(result));
       return true;
     } catch (e) {
       setError(
@@ -201,6 +213,7 @@ export function App() {
           href="#"
           onClick={(e) => {
             e.preventDefault();
+            setDueMonth(undefined);
             setPage("overview");
           }}
         >
@@ -223,7 +236,7 @@ export function App() {
               key={id}
               className={`nav-item ${page === id ? "active" : ""}`}
               aria-current={page === id ? "page" : undefined}
-              onClick={() => setPage(id)}
+              onClick={() => { setDueMonth(undefined); setPage(id); }}
             >
               <Icon size={19} />
               {label}
@@ -280,6 +293,11 @@ export function App() {
             {formatDate(data.today)}
           </span>
         </header>
+        {sandbox && (
+          <div className="demo-banner" role="note">
+            Bản thử · Dữ liệu giả và hộp thư cô lập
+          </div>
+        )}
         {data.demo && (
           <div className="demo-banner">
             <span>
@@ -306,6 +324,8 @@ export function App() {
           {page === "overview" && (
             <Overview
               state={data}
+              initialMonth={dueMonth}
+              key={dueMonth}
               onImport={() => setModal({ kind: "import" })}
               onManual={() => setModal({ kind: "statement" })}
               onPay={(statement) => setModal({ kind: "payment", statement })}
@@ -419,7 +439,8 @@ export function App() {
           )}
           {modal.kind === "import" && (
             <ImportForm
-              demo={data.demo}
+              demo={data.demo || sandbox}
+              today={data.today}
               busy={busy}
               submit={async (value, file) => {
                 const result = await perform(
@@ -430,7 +451,9 @@ export function App() {
                           body: value as FormData,
                         })
                       : post("/import/text", value),
-                  "Đã nhận nguồn sao kê. Mở bản nháp để kiểm tra.",
+                  (reply) => (reply as { duplicate: boolean }).duplicate
+                    ? "Nguồn đã có trong hộp sao kê. Không tạo thêm bản nháp."
+                    : "Đã nhận nguồn sao kê. Mở bản nháp để kiểm tra.",
                 );
                 if (result) setPage("inbox");
                 return result;
@@ -444,8 +467,8 @@ export function App() {
               draft={modal.draft}
               busy={busy}
               onAddCard={() => setModal({ kind: "card" })}
-              submit={(value) =>
-                perform(
+              submit={async (value) => {
+                const saved = await perform(
                   () =>
                     post(
                       modal.draft
@@ -454,12 +477,19 @@ export function App() {
                       value,
                     ),
                   "Đã lưu sao kê. Khoản cần trả đã được cập nhật.",
-                )
-              }
+                );
+                if (saved) {
+                  setDueMonth(value.dueDate.slice(0, 7));
+                  setPage("overview");
+                  window.scrollTo(0, 0);
+                }
+                return saved;
+              }}
             />
           )}
           {modal.kind === "payment" && (
             <PaymentForm
+              source={data.drafts.find(d => d.id === modal.statement.sourceId || d.statementId === modal.statement.id)}
               statement={
                 data.statements.find((s) => s.id === modal.statement.id) ??
                 modal.statement
@@ -619,7 +649,7 @@ function InboxPage({
           </strong>
           <p>
             {state.integration.imap
-              ? `Đồng bộ gần nhất: ${state.integration.lastSync ? new Date(state.integration.lastSync).toLocaleString("vi-VN") : "Chưa có lần thành công"}. Tự kiểm tra mỗi 5 phút.`
+              ? `Đồng bộ gần nhất: ${state.integration.lastSync ? new Date(state.integration.lastSync).toLocaleString("vi-VN", { timeZone: TIMEZONE }) : "Chưa có lần thành công"}. Tự kiểm tra mỗi 5 phút.`
               : "Tải email .eml, PDF hoặc dán nội dung. Cấu hình hộp thư riêng để tự động nhận email chuyển tiếp."}
           </p>
         </div>
@@ -673,8 +703,8 @@ function InboxPage({
                   </span>
                 </div>
                 <p>
-                  {d.origin} ·{" "}
-                  {new Date(d.createdAt).toLocaleDateString("vi-VN")}
+                  {d.status === "confirmed" ? "Trích xuất ban đầu · " : ""}{d.origin} ·{" "}
+                  {new Date(d.createdAt).toLocaleDateString("vi-VN", { timeZone: TIMEZONE })}
                   {d.candidate.last4 ? ` · ••${d.candidate.last4}` : ""}
                 </p>
                 <div className="draft-summary">
@@ -690,6 +720,12 @@ function InboxPage({
                   </span>
                 </div>
               </div>
+              {d.status !== "pending" && (
+                <details className="source-details processed-source">
+                  <summary>Xem nguồn</summary>
+                  <pre>{d.sourceText || "Hãy đối chiếu file gốc."}</pre>
+                </details>
+              )}
               {d.status === "pending" && (
                 <div className="draft-actions">
                   <button
@@ -883,14 +919,14 @@ function SettingsPage({
           </p>
           <button
             className="button secondary"
-            disabled={busy || !state.integration.smtp}
+            disabled={busy || !state.integration.smtp || !enabled || !state.preferences.remindersEnabled || recipient !== state.preferences.recipient}
             onClick={onRun}
           >
             <RefreshCw size={16} />
             Kiểm tra lịch nhắc ngay
           </button>
           <p className="helper">
-            Chỉ gửi khoản đã đến lịch, sau 09:00; không tạo email thử.
+            Lưu cài đặt và bật nhắc trước khi kiểm tra. Chỉ gửi các khoản đến lịch sau 09:00 giờ Việt Nam.
           </p>
         </section>
       </div>
@@ -899,15 +935,14 @@ function SettingsPage({
           <div>
             <h2>Lịch sử gửi nhắc</h2>
             <p className="subtle">
-              “Máy chủ đã nhận” là xác nhận từ dịch vụ gửi email; không đảm bảo
-              thư đã vào hộp thư đến.
+              “Máy chủ đã nhận” là xác nhận từ dịch vụ gửi email. Thư có thể đến trễ, bị lặp khi gửi lại hoặc không vào hộp thư đến.
             </p>
           </div>
         </div>
         {state.deliveries.length ? (
           state.deliveries.map((d) => (
             <div className="delivery-row" key={d.id}>
-              <span>{new Date(d.createdAt).toLocaleString("vi-VN")}</span>
+              <span>{new Date(d.sentAt ?? d.createdAt).toLocaleString("vi-VN", { timeZone: TIMEZONE })}</span>
               <span
                 className={`badge ${d.status === "sent" ? "paid" : d.status === "failed" ? "overdue" : "neutral"}`}
               >
@@ -915,7 +950,7 @@ function SettingsPage({
                   (
                     {
                       sent: "Máy chủ đã nhận",
-                      pending: "Chờ gửi lại",
+                      pending: !state.preferences.remindersEnabled ? "Tạm dừng" : d.attempts ? "Chờ gửi lại" : "Đang xếp hàng",
                       failed: "Gửi chưa thành công",
                       cancelled: "Đã hủy nhắc",
                     } as Record<string, string>
@@ -1191,10 +1226,12 @@ function StatementForm({
   );
 }
 function ImportForm({
+  today,
   demo,
   busy,
   submit,
 }: {
+  today: string;
   demo: boolean;
   busy: boolean;
   submit: (value: unknown, file: boolean) => Promise<boolean>;
@@ -1225,6 +1262,7 @@ function ImportForm({
         const form = new FormData();
         form.append("password", password);
         form.append("file", file);
+        setPassword("");
         void submit(form, true);
       }}
     >
@@ -1259,7 +1297,7 @@ function ImportForm({
               type="file"
               accept=".eml,.pdf,.txt"
               aria-label="File sao kê"
-              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+              onChange={(e) => { setPassword(""); setFile(e.target.files?.[0] ?? null); }}
             />
           </label>
           <label>
@@ -1298,7 +1336,7 @@ function ImportForm({
               className="text-button"
               onClick={() =>
                 setText(
-                  "Thẻ: ****6418\nNgày sao kê: 01/12/2026\nHạn thanh toán: 26/12/2026\nTổng dư nợ cuối kỳ: 1.250.000 VND\nThanh toán tối thiểu: 62.500 VND",
+                  `Thẻ: ****6418\nNgày sao kê: ${formatDate(today)}\nHạn thanh toán: ${formatDate(today)}\nTổng dư nợ cuối kỳ: 3.000.000 VND\nThanh toán tối thiểu: 150.000 VND`,
                 )
               }
             >
@@ -1331,12 +1369,14 @@ function ImportForm({
   );
 }
 function PaymentForm({
+  source,
   statement: s,
   today,
   busy,
   submit,
   onVoid,
 }: {
+  source?: Draft;
   statement: Statement;
   today: string;
   busy: boolean;
@@ -1349,7 +1389,7 @@ function PaymentForm({
   const [payments, setPayments] = useState<Payment[]>([]),
     [historyError, setHistoryError] = useState(""),
     [undo, setUndo] = useState<string | null>(null);
-  const requestId = useRef(crypto.randomUUID());
+  const requestId = useRef<string | null>(null);
   useEffect(() => {
     api<Payment[]>(`/statements/${s.id}/payments`)
       .then(setPayments)
@@ -1361,12 +1401,12 @@ function PaymentForm({
       amount: Number(amount),
       paidOn,
       note,
-      requestId: requestId.current,
+      requestId: requestId.current ??= paymentKey(),
     });
   }
   // A changed payload is a new intent; retain the key on an unchanged network retry.
   const newIntent = () => {
-    requestId.current = crypto.randomUUID();
+    requestId.current = null;
   };
   return (
     <div className="dialog-body">
@@ -1382,6 +1422,22 @@ function PaymentForm({
           {money(s.remaining)}
           <small>còn phải trả</small>
         </strong>
+      </div>
+      <div className="balance-detail">
+        <p>Sao kê ngày {formatDate(s.statementDate)}</p>
+        <dl>
+          <div><dt>Tổng sao kê</dt><dd>{money(s.amount)}</dd></div>
+          <div><dt>Trừ đã trả</dt><dd>{money(s.paid)}</dd></div>
+          <div><dt>Còn phải trả</dt><dd>{money(s.remaining)}</dd></div>
+        </dl>
+        {s.minimum !== null && <p>Tối thiểu trên sao kê gốc {money(s.minimum)}</p>}
+        {source ? (
+          <details className="source-details">
+            <summary><FileText size={17} />Đối chiếu nguồn</summary>
+            <span className="source-caption">{source.title}</span>
+            <pre>{source.sourceText || "Không đọc được văn bản. Hãy kiểm tra file gốc."}</pre>
+          </details>
+        ) : <p>Nguồn nhập thủ công</p>}
       </div>
       {s.remaining > 0 && (
         <form onSubmit={submitPayment}>
@@ -1427,9 +1483,11 @@ function PaymentForm({
               placeholder="Ví dụ: Thanh toán đợt 1"
             />
           </label>
+          {Number(amount) > 0 && Number(amount) <= s.remaining && Number.isInteger(Number(amount)) && (
+            <p className="impact">Sau khi ghi {money(Number(amount))}, còn {money(s.remaining - Number(amount))}.</p>
+          )}
           <p className="helper">
-            Thao tác này ghi lại khoản đã trả; ứng dụng không thực hiện chuyển
-            tiền.
+            Chỉ ghi sổ. Ứng dụng không chuyển tiền.
           </p>
           <button className="button primary full" disabled={busy}>
             <CheckCheck size={17} />
@@ -1470,7 +1528,7 @@ function PaymentForm({
                     }
                   }}
                 >
-                  Xác nhận hoàn tác
+                  Xác nhận hoàn tác · Còn {money(s.remaining + p.amount)}
                 </button>
               ) : (
                 <button

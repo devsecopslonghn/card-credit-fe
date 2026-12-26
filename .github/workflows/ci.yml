@@ -29,7 +29,7 @@ jobs:
         with:
           repository: devsecopslonghn/card-credit-be
           # Pin the paired v2 API revision tested by this frontend release.
-          ref: cdc4af7bb0981137160a422044e0840dcba71d60
+          ref: 5a2b7432ad852ae1da7990517396c58066067531
           path: backend-ci
           persist-credentials: false
       - run: npm ci --include=optional
