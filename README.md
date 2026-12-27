@@ -12,3 +12,17 @@ entering real data. No bank credentials, card numbers, or AI service needed.
 Run ./.agent/gates/verify.sh with Playwright Chromium installed.
 Publish each scanned image via master CI; promote exact digests in a separate
 chart PR only after authentication and backup acceptance in the target.
+
+VNĐ fields accept whole digits or Vietnamese thousands separators, with a
+live formatted preview. Enter only the remaining net opening receivable once.
+Use distinct notes for different purchases with the same card and amount.
+A merchant refund links to a purchase and reverses the relevant spending in
+the month posted. Specify any cancelled commission. Refunds cannot leave a
+purchase over-collected. Payments leave the last bank observation unchanged.
+
+Private exports contain the latest revision, ledger and a SHA-256 checksum
+for accidental corruption. They are unencrypted. Keep them on a trusted
+device. Restore checks the schema and checksum before asking to replace the
+whole ledger, using the current destination revision. Legacy plain API
+exports remain readable with an explicit warning. A conflict closes stale
+editors and loads the newer record. Inspect it before entering changes again.
