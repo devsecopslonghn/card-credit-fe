@@ -69,18 +69,25 @@ export function Glance() {
     <main className="glance-main">
       {problem ? <section className="glance-message" role="alert"><h2>Chưa có dữ liệu</h2><p>{problem}</p></section> : !data ? <section className="glance-message" role="status">Đang đọc sổ thẻ…</section> : <>
         <section className="glance-hero">
-          <div className="glance-kicker">CÒN CÓ THỂ SỬ DỤNG <span>VND</span></div>
-          <strong data-testid="glance-free" className={data.freeCash !== null && data.freeCash < 0 ? 'glance-warn' : ''}>{money(data.freeCash)}</strong>
-          <p>Tiền đang có trừ toàn bộ dư nợ{estimated ? ' (tạm tính)' : ''}.</p>
+          <div className="glance-kicker">TÀI SẢN RÒNG QUỸ TÍN DỤNG <span>VND</span></div>
+          <strong data-testid="glance-net-assets" className={data.netLedgerAssets != null && data.netLedgerAssets < 0 ? 'glance-warn' : ''}>{money(data.netLedgerAssets??null)}</strong>
+          <p>Tiền + khoản chờ bù + dư có thẻ − nợ{estimated ? ' (tạm tính)' : ''}. Không phải toàn bộ lãi.</p>
           <div className="glance-divider" />
-          <div className="glance-projection"><span>Nếu thu đủ tiền mua hộ</span><b>{money(data.afterReceivables)}</b></div>
+          <div className="glance-projection"><span>Tiền sau dự phòng trả thẻ</span><b data-testid="glance-free">{money(data.freeCash)}</b></div>
         </section>
         <section className="glance-grid" aria-label="Số dư">
           <article><span>Tiền đang giữ</span><b data-testid="glance-cash">{money(data.cash)}</b></article>
           <article><span>{data.missingDebt || !data.cardCount ? 'Dư nợ đã biết' : estimated ? 'Dư nợ tạm tính' : 'Tổng dư nợ'}</span><b data-testid="glance-debt">{money(data.cardCount > data.missingDebt ? data.knownDebt : null)}</b></article>
           <article><span>Tiền chờ nhận</span><b>{money(data.outstandingReceivables)}</b></article>
-          <article><span>Chi cá nhân tháng</span><b>{money(data.personalSpend)}</b></article>
+          <article><span>Bản thân cần bù debit</span><b data-testid="glance-self">{money(data.outstandingSelfFunding??null)}</b></article>
         </section>
+        {data.creditProfit&&<div className="glance-section">
+          <div className="glance-section-title"><h2>Lãi từ ngày mở sổ</h2><span>Thực nhận</span></div>
+          <div className="glance-row"><span>Lãi chưa rút</span><b data-testid="glance-retained">{money(data.creditProfit.retained)}</b></div>
+          <div className="glance-row"><span>Có thể rút sau dự phòng</span><b>{money(data.creditProfit.withdrawable)}</b></div>
+          <div className="glance-row"><span>Đã rút lãi</span><b>{money(data.creditProfit.withdrawn)}</b></div>
+          {!!data.selfFundingSurplus&&<p className="glance-muted">Tự bù dư cần trả lại: {money(data.selfFundingSurplus)}</p>}
+        </div>}
         <div className="glance-section">
           <div className="glance-section-title"><h2>Hạn thanh toán</h2><span>{due.length}/{data.cardCount} đã kiểm tra</span></div>
           {!due.length && <p className="glance-muted">Chưa có sao kê được xác nhận.</p>}
@@ -98,12 +105,15 @@ export function Glance() {
         <div className="glance-section">
           <div className="glance-section-title"><h2>Tháng {data.asOf.slice(5,7)}</h2><span>Từ mốc mở sổ</span></div>
           <div className="glance-row"><span>Cashback ròng đã ghi nhận</span><b>{money(data.netCashback)}</b></div>
-          <div className="glance-row"><span>Ngân sách còn lại</span><b>{money(data.monthlyPersonalBudget === null ? null : data.monthlyPersonalBudget - data.personalSpend)}</b></div>
+          {data.rewardSummary&&<>
+            <div className="glance-row"><div><b>Cashback dự kiến</b><small>Chỉ {data.rewardSummary.directCompleteCards} kỳ đủ dữ liệu; chưa là tiền tự do</small></div><b>{money(data.rewardSummary.cashbackEstimate)}</b></div>
+            <p className="glance-muted">{data.rewardSummary.completeCards}/{data.rewardSummary.trackedCards} kỳ đã đủ dữ liệu tính; {data.rewardSummary.pointsCards} thẻ đang theo dõi điểm riêng.</p>
+          </>}
           <p className="glance-muted">Mốc {date(data.openingDate)} · Không đồng bộ ngân hàng tự động.</p>
         </div>
       </>}
     </main>
-    <footer>Chỉ đọc · Không phải số dư trực tiếp từ ngân hàng</footer>
+    <footer>Chỉ đọc · Giá trị ròng chưa phải lợi nhuận · Không đồng bộ ngân hàng</footer>
   </div>;
 }
 
