@@ -1,10 +1,55 @@
 import { test, expect } from '@playwright/test';
 
-for (const width of [375, 1440]) {
-  test('API greeting at width ' + width, async ({ page }) => {
-    await page.setViewportSize({ width, height: 812 });
-    await page.goto('/');
-    await expect(page.getByRole('heading', { name: 'Hello World' })).toBeVisible();
-    expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(width);
-  });
-}
+const key = 'synthetic-test-key-not-a-production-secret';
+test('owner opens ledger, records flow, and reloads persistent totals on mobile', async ({ page, request }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/');
+  await expect(page.getByRole('button',{name:'Đăng nhập'})).toBeVisible();
+  await page.getByLabel('Khóa truy cập').fill(key);
+  await page.getByRole('button',{name:'Đăng nhập'}).click();
+  await expect(page.getByRole('heading',{name:'Card Credit'})).toBeVisible();
+  await page.getByRole('button',{name:'Thiết lập mốc'}).click();
+  await page.getByLabel('Tổng tiền trong tài khoản (VND)').fill('30000');
+  await page.getByRole('button',{name:'Lưu mốc số dư'}).click();
+  await expect(page.getByRole('status')).toContainText('Đã lưu mốc');
+  await page.getByRole('button',{name:'+ Thêm thẻ'}).click();
+  await page.getByLabel('Tên thẻ (không nhập số thẻ)').fill('Sample');
+  await page.getByLabel('Dư nợ tại mốc mở sổ (VND)').fill('5000');
+  await page.getByLabel('Hạn thanh toán thực tế').fill('2027-01-15');
+  await page.getByLabel('Số tiền còn đến hạn').fill('0');
+  await page.getByLabel('Ngày kiểm tra sao kê').fill('2026-12-27');
+  await page.getByRole('button',{name:'Lưu thẻ'}).click();
+  await expect(page.getByRole('status')).toContainText('Đã lưu thẻ');
+  await page.getByRole('button',{name:'Tổng quan'}).click();
+  await expect(page.getByTestId('free-cash')).toContainText('25.000');
+  await page.getByRole('button',{name:'+ Mua hộ'}).click();
+  await page.getByLabel('Số tiền (VND)').fill('10000');
+  await page.getByRole('combobox',{name:'Thẻ',exact:true}).selectOption({label:'Sample'});
+  await page.getByLabel('Hoa hồng / giảm tiền thu').fill('1000');
+  await page.getByLabel('Ghi chú').fill('Sample ticket');
+  await page.getByRole('button',{name:'Lưu giao dịch'}).click();
+  await expect(page.getByRole('status')).toContainText('Đã ghi giao dịch');
+  await page.getByRole('button',{name:'Tổng quan'}).click();
+  await expect(page.getByTestId('free-cash')).toContainText('15.000');
+  await expect(page.getByTestId('receivables')).toContainText('9.000');
+  await page.getByRole('button',{name:'Nhận tiền'}).click();
+  await page.getByLabel('Số tiền (VND)').fill('9000');
+  await page.getByRole('button',{name:'Lưu giao dịch'}).click();
+  await expect(page.getByRole('status')).toContainText('Đã ghi giao dịch');
+  await page.getByRole('button',{name:'Tổng quan'}).click();
+  await expect(page.getByTestId('free-cash')).toContainText('24.000');
+  await expect(page.getByTestId('receivables')).toContainText('0');
+  await page.getByRole('button',{name:'+ Cashback'}).click();
+  await page.getByLabel('Số tiền (VND)').fill('2000');
+  await page.getByRole('combobox',{name:'Thẻ',exact:true}).selectOption({label:'Sample'});
+  await page.getByRole('button',{name:'Lưu giao dịch'}).click();
+  await expect(page.getByRole('status')).toContainText('Đã ghi giao dịch');
+  await page.reload();
+  await expect(page.getByTestId('free-cash')).toContainText('26.000');
+  await expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(375);
+  await page.setViewportSize({width:1440,height:900});
+  await expect(page.getByTestId('free-cash')).toContainText('26.000');
+  await page.getByRole('button',{name:'Đăng xuất'}).click();
+  await expect(page.getByRole('button',{name:'Đăng nhập'})).toBeVisible();
+  expect((await request.get('/api/ledger')).status()).toBe(401);
+});
