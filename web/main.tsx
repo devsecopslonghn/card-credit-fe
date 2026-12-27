@@ -2,6 +2,8 @@ import { createRoot } from 'react-dom/client';
 import { useEffect, useState, type FormEvent } from 'react';
 import { entryKinds, summarize, todayVN, type Card, type Entry, type EntryKind, type Ledger, type LedgerRecord } from '../shared/domain';
 import { exportBackup, readBackup } from './backup';
+import { CardList, ProfileEditor, productName, profileError, readProfile } from './profiles';
+import { sensitiveText } from '../shared/validation';
 import './styles.css';
 
 const vnd = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 });
@@ -75,7 +77,7 @@ function explain(error: unknown) {
     case 'Reimbursement exceeds the remaining receivable': return 'Số tiền đã thu vượt khoản còn phải thu. Kiểm tra giao dịch gốc và tiền hoàn.';
     case 'Invalid card': return 'Kiểm tra số dư, ngày và số tiền trên sao kê.';
     case 'Invalid transaction': return 'Kiểm tra số tiền, ngày mở sổ và ngày giao dịch.';
-    default: return 'Không thể lưu. Hãy kiểm tra dữ liệu và tải lại sổ.';
+    default: return profileError(error.message) ?? 'Không thể lưu. Hãy kiểm tra dữ liệu và tải lại sổ.';
   }
 }
 type Tab = 'overview' | 'entries' | 'settings';
@@ -222,6 +224,13 @@ function App() {
     if ((card.dueDate || card.dueAmount !== null || card.dueAsOf) && (!card.dueDate || card.dueAmount === null || !card.dueAsOf)) {
       return invalid('Cần đủ hạn thanh toán, số tiền còn đến hạn và ngày kiểm tra. Nếu chưa có sao kê, để trống cả ba ô.');
     }
+    if (sensitiveText(card.name)) return invalid('Chỉ nhập tên gợi nhớ, không dùng số thẻ hoặc thông tin bảo mật.');
+    try {
+      const profile = readProfile(f, editingCard?.profile);
+      if (profile) card.profile = profile;
+    } catch (error) {
+      return invalid(profileError(error instanceof Error ? error.message : '') ?? 'Kiểm tra lại hồ sơ sản phẩm.');
+    }
     const cards = editingCard ? ledger.cards.map(c => c.id === card.id ? card : c) : [...ledger.cards, card];
     if (await save({ ...ledger, cards }, 'Đã lưu thẻ.')) { setEditingCard(null); setCardForm(false); }
   }
@@ -258,7 +267,10 @@ function App() {
     try {
       const { record: backup, legacy } = await readBackup(file);
       const { cards, entries, openingDate } = backup.ledger;
-      const warning = legacy ? 'Bản cũ không có mã kiểm tra. ' : '';
+      const backedUp = new Set(cards.filter(c => c.profile).map(c => c.id));
+      const missing = ledger.cards.filter(c => c.profile && !backedUp.has(c.id)).length;
+      const warning = (legacy ? 'Bản cũ không có mã kiểm tra. ' : '') +
+        (missing ? 'Sẽ mất ' + missing + ' hồ sơ sản phẩm hiện có. ' : '');
       if (!confirm(warning + 'Khôi phục sổ ngày ' + dateVN(openingDate) + ' gồm ' + cards.length + ' thẻ, ' + entries.length +
           ' giao dịch? Toàn bộ ' + ledger.entries.length + ' giao dịch hiện tại sẽ bị thay thế. Hãy xuất bản hiện tại trước.')) return;
       if (await save(backup.ledger, 'Đã khôi phục bản sao lưu.')) {
@@ -299,7 +311,7 @@ function App() {
         <div className="month-grid"><div><span>Chi tiêu cá nhân</span><b data-testid="personal">{money(monthly.personalSpend)}</b></div><div><span>Thanh toán hộ</span><b>{money(monthly.thirdPartySpend)}</b></div><div><span>Đã thu tiền mua hộ</span><b>{money(monthly.reimbursements)}</b></div><div><span>Cashback đã ghi có</span><b>{money(monthly.cashback)}</b></div><div><span>Hoa hồng cam kết</span><b>{money(monthly.commission)}</b></div><div><span>Phí/lãi thẻ</span><b>{money(monthly.cardFees)}</b></div><div><span>Cashback ròng</span><b data-testid="net-cashback">{money(monthly.netCashback)}</b></div></div>
         {ledger.monthlyPersonalBudget !== null && <p className={monthly.personalSpend > ledger.monthlyPersonalBudget ? 'negative' : 'notice'}>Ngân sách chi cá nhân: {money(ledger.monthlyPersonalBudget)} · {monthly.personalSpend > ledger.monthlyPersonalBudget ? 'Vượt' : 'Còn'} {money(Math.abs(ledger.monthlyPersonalBudget - monthly.personalSpend))}</p>}
         <p className="muted">Tính từ mốc mở sổ. Tiền hoàn giảm chi tiêu vào tháng nhận. Khoản phải thu ban đầu không làm tăng chi tiêu hoặc lợi nhuận.</p></section>
-      <section className="panel"><h2>Dư nợ từng thẻ</h2>{summary.cards.map(({card, outstanding, monthly: m}) => <div className="list-row" key={card.id}><div><b>{card.name}</b><small>{card.debtBasis === 'used-limit' ? 'Tạm tính theo hạn mức đã dùng' : card.debtBasis === 'unknown' ? 'Chưa có số dư ban đầu' : 'Theo sổ đã nhập'}</small><small>Tháng {month.slice(5)}/{month.slice(0, 4)} · Cashback {money(m.cashback)} · Hoa hồng {money(m.commission)} · Phí {money(m.cardFees)} · Ròng {money(m.netCashback)}</small></div><b>{outstanding !== null && outstanding < 0 ? <>Dư có<br/>{money(-outstanding)}</> : money(outstanding)}</b></div>)}</section>
+      <section className="panel"><h2>Dư nợ từng thẻ</h2>{summary.cards.map(({card, outstanding, monthly: m}) => <div className="list-row" key={card.id}><div><b>{card.name}</b>{productName(card.profile) && <small>{productName(card.profile)}</small>}<small>{card.debtBasis === 'used-limit' ? 'Tạm tính theo hạn mức đã dùng' : card.debtBasis === 'unknown' ? 'Chưa có số dư ban đầu' : 'Theo sổ đã nhập'}</small><small>Tháng {month.slice(5)}/{month.slice(0, 4)} · Cashback {money(m.cashback)} · Hoa hồng {money(m.commission)} · Phí {money(m.cardFees)} · Ròng {money(m.netCashback)}</small></div><b>{outstanding !== null && outstanding < 0 ? <>Dư có<br/>{money(-outstanding)}</> : money(outstanding)}</b></div>)}</section>
     </main>}
     {tab === 'entries' && <main><section className="panel"><h2>Ghi giao dịch</h2><form onSubmit={addEntry} key={formKey}>
       <label>Loại giao dịch<select value={kind} onChange={e => quickEntry(e.target.value as EntryKind)}>{entryKinds.map(k => <option key={k} value={k}>{labels[k]}</option>)}</select></label>
@@ -328,8 +340,8 @@ function App() {
     </main>}
     {tab === 'settings' && <main><section className="panel"><h2>Mốc số dư ban đầu</h2><p className="muted">Nhập số tiền đang giữ tại ngày mở sổ, chưa trừ khoản dự phòng. Nếu đã ghi giao dịch, hãy dùng điều chỉnh để cập nhật số dư hiện tại.</p><form onSubmit={saveOpening} key={record.revision}><label>Ngày mở sổ<input name="openingDate" type="date" defaultValue={ledger.openingDate} max={today} required /></label><label>Tổng tiền trong tài khoản (VND)<MoneyInput name="openingCash" placeholder="Để trống nếu chưa rõ" defaultValue={ledger.openingCash ?? ''} min={-maxVnd} /></label><label>Ngân sách chi cá nhân hàng tháng (tùy chọn)<MoneyInput name="monthlyPersonalBudget" defaultValue={ledger.monthlyPersonalBudget ?? ''} /></label><button disabled={busy}>Lưu mốc số dư</button></form></section>
       <section className="panel"><div className="section-title"><h2>Thẻ tín dụng</h2><button className="subtle" onClick={() => { setEditingCard(null); setCardForm(true); }}>+ Thêm thẻ</button></div>
-        {ledger.cards.map(c => <div className="list-row" key={c.id}><div><b>{c.name}</b><small>{c.openingDebt === null ? 'Thiếu dư nợ ban đầu · ' : c.debtBasis === 'used-limit' ? 'Tạm tính · ' : ''}Sao kê ngày {c.statementDay ?? 'chưa rõ'} · Hạn {c.dueDate ? dateVN(c.dueDate) : 'chưa rõ'}</small></div><button className="text-button" onClick={() => { setEditingCard(c); setCardForm(true); }}>Sửa</button></div>)}
-        {cardForm && <form onSubmit={saveCard} key={editingCard?.id ?? 'new'} className="card-form"><h3>{editingCard ? 'Sửa thẻ' : 'Thêm thẻ'}</h3>
+        <CardList key={record.revision} cards={ledger.cards} onEdit={card => { setEditingCard(card); setCardForm(true); }} />
+        {cardForm && <form onSubmit={saveCard} key={editingCard ? 'edit:' + editingCard.id : 'new'} className="card-form"><h3>{editingCard ? 'Sửa thẻ' : 'Thêm thẻ'}</h3>
           <label>Tên thẻ (không nhập số thẻ)<input name="name" autoFocus maxLength={100} defaultValue={editingCard?.name ?? ''} required /></label>
           <label>Dư nợ tại mốc mở sổ (VND)<MoneyInput name="openingDebt" defaultValue={editingCard?.openingDebt ?? ''} placeholder="Để trống nếu chưa rõ" min={-maxVnd} /></label>
           <label>Loại số liệu<select name="debtBasis" defaultValue={editingCard?.debtBasis === 'used-limit' ? 'used-limit' : 'outstanding'}><option value="outstanding">Dư nợ thực tế</option><option value="used-limit">Hạn mức đã dùng (ước tính)</option></select></label>
@@ -337,6 +349,7 @@ function App() {
           <p className="muted">Nếu có sao kê, nhập đủ hạn thanh toán, số tiền còn đến hạn (kể cả 0) và ngày kiểm tra tại ngân hàng.</p>
           <div className="fields"><label>Ngày sao kê hàng tháng<input name="statementDay" type="number" inputMode="numeric" min="1" max="31" defaultValue={editingCard?.statementDay ?? ''} /></label><label>Hạn thanh toán thực tế<input name="dueDate" type="date" defaultValue={editingCard?.dueDate ?? ''} /></label></div>
           <div className="fields"><label>Số tiền còn đến hạn<MoneyInput name="dueAmount" defaultValue={editingCard?.dueAmount ?? ''} /></label><label>Ngày kiểm tra sao kê<input name="dueAsOf" type="date" max={today} defaultValue={editingCard?.dueAsOf ?? ''} /></label></div>
+          <ProfileEditor profile={editingCard?.profile} today={today} />
           <div className="actions"><button disabled={busy}>Lưu thẻ</button><button type="button" className="subtle" onClick={() => setCardForm(false)}>Hủy</button></div></form>}
       </section>
       {!!ledger.cards.length && <section className="panel"><h2>Khoản mua hộ trước mốc</h2>

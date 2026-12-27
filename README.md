@@ -26,3 +26,19 @@ device. Restore checks the schema and checksum before asking to replace the
 whole ledger, using the current destination revision. Legacy plain API
 exports remain readable with an explicit warning. A conflict closes stale
 editors and loads the newer record. Inspect it before entering changes again.
+
+## Product references and private MCP
+
+Under **Thiết lập → Thẻ tín dụng**, use **Tìm thẻ** or edit a card and
+expand **Hồ sơ sản phẩm (tùy chọn)**. Store a public product name, terms
+and a link to official sample artwork. Include the public source and date
+checked. Never enter payment credentials, personal card photographs, signed
+URLs or account details. Links open only on an explicit click. No product
+website is contacted to calculate rewards.
+
+Nginx proxies /mcp and both protected-resource discovery paths to the same
+backend without the web cookie. The MCP server requires separate external
+OAuth configuration. There is no OAuth secret or permanent integration
+token in this app. The pin in CI is for synthetic tests only. Roll out
+compatible clients together before saving profiles and refresh old tabs.
+Keep a private current export before restoring an older file without profiles.

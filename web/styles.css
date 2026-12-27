@@ -32,3 +32,27 @@ form p.muted { margin: 0; }
   header .subtle { white-space: nowrap; padding-inline: .65rem; }
   nav button { font-size: .82rem; }
 }
+
+.card-search { margin-top: .8rem; }
+.saved-card { border-bottom: 1px solid #dfe9e0; overflow-wrap: anywhere; }
+.saved-card:last-child, .saved-card .list-row { border-bottom: 0; }
+.product-info { margin: -.5rem 0 .4rem; }
+.product-info p { margin: .2rem 0 .6rem; white-space: pre-wrap; }
+.product-info small { display: block; color: #516659; }
+.product-info a, .product-info summary, .profile-editor summary {
+  min-height: 44px; padding-block: .65rem; color: #155037;
+  font-size: .9rem; font-weight: 650; cursor: pointer;
+}
+.product-info a { display: block; text-underline-offset: 3px; }
+.profile-editor { padding: 0 .8rem; background: #f4f7f3; border-radius: 12px; }
+.profile-editor fieldset {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: .85rem;
+  min-width: 0; margin: 0; border: 0; padding: .85rem 0;
+}
+.profile-editor fieldset:disabled { opacity: .6; }
+.profile-editor textarea {
+  font: inherit; font-size: 1rem; color: inherit; border: 1px solid #cbd8d0;
+  border-radius: 10px; padding: .65rem .75rem; width: 100%; resize: vertical;
+}
+.remove-profile { display: flex; align-items: center; color: #a52635; min-height: 44px; cursor: pointer; }
+.remove-profile input { min-height: 0; width: 1.25rem; height: 1.25rem; }
