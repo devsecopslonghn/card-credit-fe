@@ -4,6 +4,7 @@ import { entryKinds, summarize, todayVN, type Card, type Entry, type EntryKind, 
 import { exportBackup, readBackup } from './backup';
 import { CardList, ProfileEditor, productName, profileError, readProfile } from './profiles';
 import { sensitiveText } from '../shared/validation';
+import { Glance, GlanceSettings } from './glance';
 import './styles.css';
 
 const vnd = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 });
@@ -338,7 +339,7 @@ function App() {
       <label>Ghi chú<input name="note" maxLength={500} placeholder="Ví dụ: vé máy bay mua hộ" /></label><button disabled={busy || missingCard || missingReceivable || missingRefund}>Lưu giao dịch</button></form></section>
       <section className="panel"><h2>Lịch sử</h2>{ledger.entries.length === 0 && <p>Chưa có giao dịch.</p>}{[...ledger.entries].reverse().map(e => <div key={e.id} className="list-row"><div><b>{labels[e.kind]}</b><small>{dateVN(e.date)} · {ledger.cards.find(c => c.id === (e.cardId ?? byId.get(e.referenceId ?? '')?.cardId))?.name} {e.referenceId && byId.get(e.referenceId)?.note} {e.note}</small></div><div className="right"><b>{money(e.amount)}</b><button className="text-button danger" disabled={busy} onClick={() => { if (confirm('Xóa giao dịch này? Số dư sẽ được tính lại.')) void save({ ...ledger, entries: ledger.entries.filter(x => x.id !== e.id) }, 'Đã xóa giao dịch.'); }}>Xóa</button></div></div>)}</section>
     </main>}
-    {tab === 'settings' && <main><section className="panel"><h2>Mốc số dư ban đầu</h2><p className="muted">Nhập số tiền đang giữ tại ngày mở sổ, chưa trừ khoản dự phòng. Nếu đã ghi giao dịch, hãy dùng điều chỉnh để cập nhật số dư hiện tại.</p><form onSubmit={saveOpening} key={record.revision}><label>Ngày mở sổ<input name="openingDate" type="date" defaultValue={ledger.openingDate} max={today} required /></label><label>Tổng tiền trong tài khoản (VND)<MoneyInput name="openingCash" placeholder="Để trống nếu chưa rõ" defaultValue={ledger.openingCash ?? ''} min={-maxVnd} /></label><label>Ngân sách chi cá nhân hàng tháng (tùy chọn)<MoneyInput name="monthlyPersonalBudget" defaultValue={ledger.monthlyPersonalBudget ?? ''} /></label><button disabled={busy}>Lưu mốc số dư</button></form></section>
+    {tab === 'settings' && <main><GlanceSettings api={api} /><section className="panel"><h2>Mốc số dư ban đầu</h2><p className="muted">Nhập số tiền đang giữ tại ngày mở sổ, chưa trừ khoản dự phòng. Nếu đã ghi giao dịch, hãy dùng điều chỉnh để cập nhật số dư hiện tại.</p><form onSubmit={saveOpening} key={record.revision}><label>Ngày mở sổ<input name="openingDate" type="date" defaultValue={ledger.openingDate} max={today} required /></label><label>Tổng tiền trong tài khoản (VND)<MoneyInput name="openingCash" placeholder="Để trống nếu chưa rõ" defaultValue={ledger.openingCash ?? ''} min={-maxVnd} /></label><label>Ngân sách chi cá nhân hàng tháng (tùy chọn)<MoneyInput name="monthlyPersonalBudget" defaultValue={ledger.monthlyPersonalBudget ?? ''} /></label><button disabled={busy}>Lưu mốc số dư</button></form></section>
       <section className="panel"><div className="section-title"><h2>Thẻ tín dụng</h2><button className="subtle" onClick={() => { setEditingCard(null); setCardForm(true); }}>+ Thêm thẻ</button></div>
         <CardList key={record.revision} cards={ledger.cards} onEdit={card => { setEditingCard(card); setCardForm(true); }} />
         {cardForm && <form onSubmit={saveCard} key={editingCard ? 'edit:' + editingCard.id : 'new'} className="card-form"><h3>{editingCard ? 'Sửa thẻ' : 'Thêm thẻ'}</h3>
@@ -361,4 +362,5 @@ function App() {
     <footer>Dữ liệu riêng · VNĐ · Không kết nối trực tiếp ngân hàng</footer>
   </div>;
 }
-createRoot(document.getElementById('root')!).render(<App />);
+const isGlance = window.location.pathname === '/glance' || window.location.pathname === '/glance/';
+createRoot(document.getElementById('root')!).render(isGlance ? <Glance /> : <App />);

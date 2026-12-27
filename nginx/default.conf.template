@@ -28,6 +28,16 @@ server {
     client_max_body_size 32k;
     access_log off;
   }
+  # The capability is sent only in an Authorization header; no owner cookie.
+  location = /api/glance {
+    proxy_pass http://${BACKEND_UPSTREAM};
+    proxy_http_version 1.1;
+    proxy_set_header Host $http_host;
+    proxy_set_header Cookie "";
+    proxy_set_header Authorization $http_authorization;
+    proxy_cache off;
+    access_log off;
+  }
   location /api/ {
     proxy_pass http://${BACKEND_UPSTREAM};
     proxy_http_version 1.1;
