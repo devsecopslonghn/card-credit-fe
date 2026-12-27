@@ -42,3 +42,20 @@ OAuth configuration. There is no OAuth secret or permanent integration
 token in this app. The pin in CI is for synthetic tests only. Roll out
 compatible clients together before saving profiles and refresh old tabs.
 Keep a private current export before restoring an older file without profiles.
+
+### iPhone quick view (no sign-in prompt)
+
+Once both compatible images are deployed, sign in to the main site and open
+**Thiết lập → Dashboard iPhone → Tạo link riêng**. Copy the URL once, open
+it in Safari on the iPhone, then use Share → Add to Home Screen. Keep the
+full link including its fragment. The fragment is not sent in HTTP URLs;
+the read-only API receives it in an Authorization header, with cookies
+omitted. The dashboard refreshes on reopen, manually, and once a minute
+while visible. It does not cache financial data for offline viewing.
+
+Anyone holding this link can see the quick-view balances. If it is lost or
+shared accidentally, the owner can rotate or revoke it in Settings; the old
+link then stops working. The link cannot access the normal ledger, make
+MCP calls, or record transactions. Actual add-to-home-screen behavior must be
+checked on an iPhone; the browser integration tests exercise the mobile layout
+and private-link flow in Chromium.

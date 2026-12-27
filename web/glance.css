@@ -1,0 +1,42 @@
+.glance-shell {
+  max-width: 500px; margin: auto; min-height: 100svh; background: #eff3ed;
+  padding: max(.9rem, env(safe-area-inset-top)) .95rem max(1rem, env(safe-area-inset-bottom));
+  color: #183126;
+}
+.glance-head { margin: 0 0 .95rem; align-items: center; }
+.glance-brand { font-size: .68rem; letter-spacing: .12em; font-weight: 800; color: #527562; display: flex; align-items: center; gap: .4rem; }
+.glance-brand span { background: #1e6042; color: #fff; border-radius: .42rem; padding: .28rem .35rem; letter-spacing: -.02em; }
+.glance-head h1 { font-size: 1.9rem; letter-spacing: -.045em; margin: .3rem 0 .08rem; }
+.glance-time { font-size: .72rem; color: #526c5b; margin: 0; }
+.glance-refresh { width: 48px; height: 48px; border-radius: 50%; background: #fff; color: #226445; border: 1px solid #d6e1d5; padding: 0; font-size: 1.6rem; }
+.glance-main { display: grid; gap: .7rem; }
+.glance-hero { border-radius: 22px; padding: 1.05rem 1rem; background: #153d2c; color: #f7fbed; box-shadow: 0 6px 18px #163c2014; overflow: hidden; }
+.glance-kicker { font-size: .67rem; letter-spacing: .085em; font-weight: 800; display: flex; justify-content: space-between; align-items: center; color: #cadbc8; }
+.glance-kicker span { background: #ffffff1c; border-radius: 99px; padding: .25rem .5rem; color: #e6f1df; }
+.glance-hero strong { display: block; font-size: clamp(1.9rem,8vw,3.2rem); font-weight: 750; line-height: 1.15; margin-top: .45rem; letter-spacing: -.06em; color: #e3f8b9; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.glance-hero strong.glance-warn { color: #ffc1c1; }
+.glance-hero p { margin: .3rem 0; font-size: .74rem; color: #c8dacd; }
+.glance-divider { margin: .8rem 0 .65rem; border-top: 1px solid #ffffff32; }
+.glance-projection { display: flex; align-items: center; justify-content: space-between; gap: .5rem; font-size: .76rem; }
+.glance-projection b { color: #f8f9f2; font-size: .94rem; text-align: right; overflow-wrap: anywhere; }
+.glance-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .5rem; }
+.glance-grid article { background: #fff; border: 1px solid #dce6da; border-radius: 15px; padding: .7rem .7rem; min-width: 0; }
+.glance-grid article span { display: block; color: #536d5e; font-size: .73rem; margin-bottom: .18rem; }
+.glance-grid article b { font-size: clamp(.9rem,4.5vw,1.2rem); font-variant-numeric: tabular-nums; letter-spacing: -.035em; overflow-wrap: anywhere; }
+.glance-section,.glance-message { background: #fff; padding: .75rem .8rem; border-radius: 17px; border: 1px solid #dce6da; min-width: 0; }
+.glance-section-title { display: flex; align-items: baseline; justify-content: space-between; gap: .4rem; margin-bottom: .2rem; }
+.glance-section-title h2 { font-size: 1rem; letter-spacing: -.015em; }
+.glance-section-title span { color: #55715e; font-size: .7rem; text-align: right; }
+.glance-row { display: flex; gap: .4rem; justify-content: space-between; align-items: center; padding: .62rem 0; border-bottom: 1px solid #edf1eb; }
+.glance-row:last-child { border: 0; }
+.glance-row > div { min-width: 0; overflow-wrap: anywhere; }
+.glance-row b { font-size: .84rem; font-variant-numeric: tabular-nums; }
+.glance-row > b { flex-shrink: 0; max-width: 48%; text-align: right; overflow-wrap: anywhere; }
+.glance-row small { display: block; font-size: .7rem; color: #526c5b; }
+.glance-row > span { font-size: .8rem; }
+.glance-overdue { color: #a12130; }
+.glance-muted { font-size: .71rem; color: #516a59; margin: .4rem 0 0; }
+.glance-shell footer { margin: .75rem 0 .25rem; font-size: .67rem; }
+.glance-link { display: grid; gap: .65rem; margin-top: .8rem; }
+.glance-link a { color: #176744; font-weight: 650; }
+@media (min-width: 540px) { .glance-shell { padding: 1.5rem; border-inline: 1px solid #dce6da; } }
