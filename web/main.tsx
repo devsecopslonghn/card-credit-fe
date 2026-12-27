@@ -4,18 +4,19 @@ import { entryKinds, summarize, todayVN, type Card, type Entry, type EntryKind, 
 import { exportBackup, readBackup } from './backup';
 import { CardList, ProfileEditor, productName, profileError, readProfile } from './profiles';
 import { sensitiveText } from '../shared/validation';
+import { RewardsPanel } from './rewards';
 import { Glance, GlanceSettings } from './glance';
 import './styles.css';
 
 const vnd = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 });
 const money = (value: number | null) => value === null ? 'Chưa rõ' : vnd.format(value);
 const labels: Record<EntryKind, string> = {
-  personal: 'Chi cá nhân bằng thẻ', refund: 'Hoàn tiền mua hàng', for_other: 'Thanh toán hộ', opening_receivable: 'Khoản phải thu đã có trước mốc',
-  reimbursement: 'Nhận tiền trả hộ', cashback_card: 'Cashback ghi có thẻ', cashback_cash: 'Cashback vào tài khoản',
+  personal: 'Chi cá nhân bằng thẻ', self_purchase:'Mua cho mình bằng thẻ', self_topup:'Bù tiền từ debit', self_return:'Trả lại phần debit bù dư', profit_draw:'Rút lãi về debit', capital_in:'Bổ sung vốn', capital_out:'Rút vốn', refund: 'Hoàn tiền mua hàng', for_other: 'Thanh toán hộ', opening_receivable: 'Khoản phải thu đã có trước mốc',
+  reimbursement: 'Nhận tiền trả hộ', cashback_card: 'Cashback ghi có thẻ', cashback_cash: 'Cashback vào tài khoản', cashback_reversal_card: 'Thu hồi cashback trên thẻ', cashback_reversal_cash: 'Thu hồi cashback từ tài khoản',
   card_payment: 'Thanh toán dư nợ thẻ', card_fee: 'Phí / lãi thẻ', cash_income: 'Thu tiền khác',
   cash_expense: 'Chi cá nhân bằng tiền mặt', cash_adjustment: 'Điều chỉnh số dư tiền', card_adjustment: 'Điều chỉnh dư nợ'
 };
-const needsCard = new Set<EntryKind>(['personal','for_other','opening_receivable','cashback_card','cashback_cash','card_payment','card_fee','card_adjustment']);
+const needsCard = new Set<EntryKind>(['personal','self_purchase','for_other','opening_receivable','cashback_card','cashback_cash','cashback_reversal_card','cashback_reversal_cash','card_payment','card_fee','card_adjustment']);
 const numberFromVnd = (value: FormDataEntryValue | null) => Number(String(value ?? '').replaceAll('.', ''));
 const nullableNumber = (value: FormDataEntryValue | null) => value === null || value === '' ? null : numberFromVnd(value);
 const maxVnd = 1_000_000_000_000;
@@ -45,6 +46,12 @@ const nullableText = (value: FormDataEntryValue | null) => value === null || val
 const id = () => crypto.randomUUID();
 const dateVN = (value: string) => value.split('-').reverse().join('/');
 const entryHints: Partial<Record<EntryKind, string>> = {
+  self_purchase:'Tăng dư nợ và khoản bản thân phải bù từ debit. Không ghi chi tiêu sinh hoạt hay lợi nhuận.',
+  self_topup:'Chỉ ghi khi đã chuyển thật từ debit riêng vào quỹ tín dụng; không làm phát sinh doanh thu và chưa trả thẻ.',
+  self_return:'Nếu ngân hàng hoàn tiền giao dịch đã tự bù, chuyển phần bù dư ra ngoài; không tính là rút lãi.',
+  profit_draw:'Chỉ ghi khoản lời đã thực nhận và đã chuyển ra khỏi quỹ. Lãi giữ lại giảm, lịch sử lời không thay đổi.',
+  capital_in:'Vốn thật bổ sung từ ngoài quỹ, không tính là cashback.',
+  capital_out:'Rút vốn thật ra ngoài quỹ, không tính là chi phí hoặc rút lãi.',
   for_other: 'Chỉ ghi giao dịch mới sau mốc mở sổ. Khoản đã tính trong dư nợ ban đầu thì chọn “Khoản phải thu đã có trước mốc”.',
   opening_receivable: 'Chỉ nhập tiền còn phải thu tại ngày mở sổ, sau khi trừ hoa hồng và phần đã nhận. Không cộng lại dư nợ hoặc chi tiêu. Ghi chú riêng để phân biệt các khoản cùng số tiền.',
   refund: 'Chọn khoản mua gốc. Tiền hoàn giảm chi tiêu hoặc tiền phải thu và về đúng thẻ hay tài khoản đã dùng. Không ghi thêm cashback.',
@@ -81,7 +88,7 @@ function explain(error: unknown) {
     default: return profileError(error.message) ?? 'Không thể lưu. Hãy kiểm tra dữ liệu và tải lại sổ.';
   }
 }
-type Tab = 'overview' | 'entries' | 'settings';
+type Tab = 'overview' | 'entries' | 'settings' | 'rewards' | 'funding';
 
 function App() {
   const [record, setRecord] = useState<LedgerRecord | null>(null);
@@ -91,7 +98,7 @@ function App() {
   const [notice, setNotice] = useState('');
   const [tab, setTab] = useState<Tab>('overview');
   const [month, setMonth] = useState(todayVN().slice(0,7));
-  const [kind, setKind] = useState<EntryKind>('personal');
+  const [kind, setKind] = useState<EntryKind>('self_purchase');
   const [selectedReceivable, setSelectedReceivable] = useState('');
   const [editingCard, setEditingCard] = useState<Card | null>(null);
   const [cardForm, setCardForm] = useState(false);
@@ -108,7 +115,7 @@ function App() {
     setRecord(null);
     clearEditors();
     setTab('overview');
-    setKind('personal');
+    setKind('self_purchase');
     setError('');
   }
   async function reload() {
@@ -171,7 +178,7 @@ function App() {
     finally { setBusy(false); }
   }
   if (loading) return <main className="login"><h1>Card Credit</h1><p>Đang kiểm tra phiên đăng nhập…</p></main>;
-  if (!record) return <main className="login"><div className="brand">CC / PERSONAL LEDGER</div><h1>Kiểm soát<br/>dòng tiền.</h1><p>Dữ liệu tài chính dành riêng cho chủ sở hữu.</p>
+  if (!record) return <main className="login"><div className="brand">CC / CREDIT FUND</div><h1>Kiểm soát<br/>dòng tiền.</h1><p>Dữ liệu tài chính dành riêng cho chủ sở hữu.</p>
     <form onSubmit={login}><label>Khóa truy cập<input name="token" type="password" required autoComplete="current-password" /></label><button disabled={busy}>Đăng nhập</button></form>
     {error && <p className="error" role="alert">{error}</p>}</main>;
 
@@ -179,6 +186,9 @@ function App() {
   const summary = summarize(ledger, month);
   const monthly = summary.monthly;
   const pending = summary.receivables.filter(r => r.remaining > 0);
+  const selfDue=summary.selfFunding.filter(p=>p.remaining>0);
+  const selfSurplus=summary.selfFunding.filter(p=>p.surplus>0);
+  const selectedSelf=(kind==='self_topup'?selfDue:kind==='self_return'?selfSurplus:[]).find(p=>p.entry.id===selectedReceivable);
   const today = todayVN();
   const dueCards = ledger.cards
     .filter((c): c is Card & { dueDate: string; dueAsOf: string; dueAmount: number } =>
@@ -187,13 +197,16 @@ function App() {
   const unverified = ledger.cards.length - dueCards.length;
   const estimated = ledger.cards.some(c => c.debtBasis === 'used-limit');
   const refund = kind === 'refund' ? summary.refundable.find(p => p.entry.id === selectedReceivable) : undefined;
-  const selected = refund ?? pending.find(r => r.entry.id === selectedReceivable);
+  const selected = refund ?? selectedSelf ?? pending.find(r => r.entry.id === selectedReceivable);
+  const selectedAmount=kind==='self_return'?selectedSelf?.surplus:selected?.remaining;
   const missingRefund = kind === 'refund' && !summary.refundable.length;
   const byId = new Map(ledger.entries.map(entry => [entry.id, entry]));
   const adjustment = kind.endsWith('_adjustment');
   const openingReceivable = kind === 'opening_receivable';
   const missingCard = needsCard.has(kind) && !ledger.cards.length;
   const missingReceivable = kind === 'reimbursement' && !pending.length;
+  const missingSelf=(kind==='self_topup'&&!selfDue.length)||(kind==='self_return'&&!selfSurplus.length);
+  const withdrawalMax=kind==='profit_draw'?(summary.creditProfit.withdrawable??0):kind==='capital_out'?Math.max(0,(summary.freeCash??0)-summary.selfFundingSurplus):undefined;
   const hasOpening = summary.freeCash !== null;
 
   function navigate(next: Tab) {
@@ -240,10 +253,12 @@ function App() {
     const f = new FormData(event.currentTarget);
     const amount = numberFromVnd(f.get('amount')) * (adjustment && f.get('direction') === 'decrease' ? -1 : 1);
     const commission = kind === 'for_other' || kind === 'refund' ? numberFromVnd(f.get('commission')) : 0;
+    if(withdrawalMax!==undefined&&amount>withdrawalMax)return invalid('Khoản rút vượt số tiền được xác minh có thể rút.');
+    if(selectedSelf&&amount>(kind==='self_return'?selectedSelf.surplus:selectedSelf.remaining))return invalid('Số tiền vượt khoản tự bù còn thiếu hoặc phần bù dư.');
     if (commission > 0 && commission > amount) return invalid('Hoa hồng không được vượt số tiền mua hộ.');
     const e: Entry = { id: id(), date: openingReceivable ? ledger.openingDate : String(f.get('date')), kind, amount, cardId: needsCard.has(kind) ? nullableText(f.get('cardId')) : null,
       commission,
-      referenceId: kind === 'reimbursement' || kind === 'refund' ? nullableText(f.get('referenceId')) : null, note: String(f.get('note') || '').trim() };
+      referenceId: (['reimbursement','refund','self_topup','self_return'].includes(kind)) ? nullableText(f.get('referenceId')) : null, note: String(f.get('note') || '').trim() };
     if (await save({ ...ledger, entries: [...ledger.entries, e] }, 'Đã ghi giao dịch.')) { setFormKey(k => k+1); setSelectedReceivable(''); }
   }
   async function exportLedger() {
@@ -284,17 +299,18 @@ function App() {
     setKind(value); setSelectedReceivable(receivable); setFormKey(k => k+1); navigate('entries');
   }
   return <div className="shell">
-    <header><div><div className="brand">CC / PERSONAL LEDGER</div><h1>Card Credit</h1></div><button className="subtle" disabled={busy} onClick={logout}>Đăng xuất</button></header>
-    <nav aria-label="Điều hướng"><button aria-current={tab === 'overview' ? 'page' : undefined} onClick={() => navigate('overview')}>Tổng quan</button><button aria-current={tab === 'entries' ? 'page' : undefined} onClick={() => navigate('entries')}>Giao dịch</button><button aria-current={tab === 'settings' ? 'page' : undefined} onClick={() => navigate('settings')}>Thiết lập</button></nav>
+    <header><div><div className="brand">CC / CREDIT FUND</div><h1>Card Credit</h1></div><button className="subtle" disabled={busy} onClick={logout}>Đăng xuất</button></header>
+    <nav aria-label="Điều hướng"><button aria-current={tab === 'overview' ? 'page' : undefined} onClick={() => navigate('overview')}>Tổng quan</button><button aria-current={tab === 'funding' ? 'page' : undefined} onClick={() => navigate('funding')}>Chờ bù</button><button aria-current={tab === 'entries' ? 'page' : undefined} onClick={() => navigate('entries')}>Giao dịch</button><button aria-current={tab === 'rewards' ? 'page' : undefined} onClick={() => navigate('rewards')}>Cashback</button><button aria-current={tab === 'settings' ? 'page' : undefined} aria-label="Thiết lập" onClick={() => navigate('settings')}>Thẻ</button></nav>
     {error && <p className="error" role="alert">{error}</p>}{notice && <p className="notice" role="status">{notice}</p>}
-    {tab === 'overview' && <main>
+    {tab === 'overview' && <main className="credit-overview">
       {!hasOpening && <section className="setup-banner"><h2>Hoàn tất số dư ban đầu</h2><p>{ledger.openingCash === null && 'Còn thiếu số dư tiền tại mốc. '}{!ledger.cards.length ? 'Cần thêm thẻ và dư nợ.' : summary.missingDebt > 0 && <>{summary.missingDebt} thẻ chưa có dư nợ tại mốc.</>}</p><button onClick={() => navigate('settings')}>Thiết lập mốc</button></section>}
-      <section className="hero"><p className="eyebrow">TIỀN TỰ DO • SAU KHI DỰ PHÒNG TRẢ THẺ</p><strong className={summary.freeCash !== null && summary.freeCash < 0 ? 'negative' : ''} data-testid="free-cash">{money(summary.freeCash)}</strong>
-        <p>{summary.freeCash === null ? 'Cần số dư tiền và toàn bộ dư nợ.' : estimated ? 'Tạm tính vì có thẻ dùng hạn mức đã sử dụng để ước tính dư nợ.' : 'Chưa trừ các chi phí sinh hoạt, nghĩa vụ khác.'}</p>
-        <div className="hero-bottom"><span>Nếu thu đủ tiền mua hộ</span><b data-testid="cash-after">{money(summary.afterReceivables)}</b></div>
+      <section className="hero"><p className="eyebrow">TÀI SẢN RÒNG QUỸ TÍN DỤNG</p><strong className={summary.netLedgerAssets !== null && summary.netLedgerAssets < 0 ? 'negative' : ''} data-testid="net-assets">{money(summary.netLedgerAssets)}</strong>
+        <p>{summary.freeCash === null ? 'Cần số dư tiền và toàn bộ dư nợ.' : estimated ? 'Tạm tính vì có thẻ dùng hạn mức đã sử dụng để ước tính dư nợ.' : 'Bao gồm vốn mở sổ và các khoản cần thu/bù, không phải lãi.'}</p>
+        <div className="hero-bottom"><span>Tiền sau dự phòng trả thẻ</span><b data-testid="free-cash">{money(summary.freeCash)}</b></div><div className="hero-bottom"><span>Nếu thu đủ tiền mua hộ</span><b data-testid="cash-after">{money(summary.afterReceivables)}</b></div>
       </section>
-      <section className="stats"><div><span>Tiền đang giữ</span><b data-testid="cash">{money(summary.cash)}</b></div><div><span>{summary.missingDebt || !ledger.cards.length ? 'Dư nợ đã biết' : estimated ? 'Dư nợ tạm tính' : 'Dự phòng trả thẻ'}</span><b data-testid="debt">{money(ledger.cards.length > summary.missingDebt ? summary.knownDebt : null)}</b></div><div><span>Người khác còn nợ</span><b data-testid="receivables">{money(summary.outstandingReceivables)}</b></div></section>
-      <div className="actions quick"><button onClick={() => quickEntry('personal')}>+ Chi cá nhân</button><button onClick={() => quickEntry('for_other')}>+ Mua hộ</button><button onClick={() => quickEntry('cashback_card')}>+ Cashback</button><button onClick={() => quickEntry('card_payment')}>+ Trả thẻ</button></div>
+      <section className="stats"><div><span>Tiền đang giữ</span><b data-testid="cash">{money(summary.cash)}</b></div><div><span>{summary.missingDebt || !ledger.cards.length ? 'Dư nợ đã biết' : estimated ? 'Dư nợ tạm tính' : 'Dự phòng trả thẻ'}</span><b data-testid="debt">{money(ledger.cards.length > summary.missingDebt ? summary.knownDebt : null)}</b></div><div><span>Người khác còn nợ</span><b data-testid="receivables">{money(summary.outstandingReceivables)}</b></div><div><span>Bản thân cần bù</span><b data-testid="self-due">{money(summary.outstandingSelfFunding)}</b></div></section>
+      <section className="panel profit-focus"><div className="section-title"><h2>Lãi từ ngày mở sổ</h2><button className="subtle" onClick={()=>quickEntry('profit_draw')}>Rút lãi</button></div><div className="month-grid"><div><span>Lãi ròng thực nhận</span><b data-testid="profit-realised">{money(summary.creditProfit.realised)}</b></div><div><span>Lãi đã rút</span><b data-testid="profit-drawn">{money(summary.creditProfit.withdrawn)}</b></div><div><span>Lãi chưa rút</span><b data-testid="profit-retained">{money(summary.creditProfit.retained)}</b></div><div><span>Lãi có thể rút sau dự phòng</span><b>{money(summary.creditProfit.withdrawable)}</b></div></div><p className="muted">Vốn ròng mở sổ chưa xác định phần lãi cũ. Chỉ cashback đã thực nhận được tính; điểm và dự kiến không tính.</p></section>
+      <div className="actions quick"><button onClick={() => quickEntry('self_purchase')}>+ Mua cho mình</button><button onClick={() => quickEntry('for_other')}>+ Mua hộ</button><button onClick={() => quickEntry('cashback_card')}>+ Cashback</button><button onClick={() => quickEntry('card_payment')}>+ Trả thẻ</button></div>
       <section className="panel"><div className="section-title"><h2>Đến hạn thanh toán</h2><button className="subtle" onClick={() => navigate('settings')}>Cập nhật sao kê</button></div>
         <p className="muted">Số tiền xác nhận lần cuối tại ngân hàng, không tự suy ra từ dư nợ.</p>
         {dueCards.map(card => <div className="list-row" key={card.id}>
@@ -307,12 +323,17 @@ function App() {
         {unverified > 0 && <p className="muted">{unverified} thẻ chưa có đủ hạn, số tiền và ngày kiểm tra.</p>}
         {!ledger.cards.length && <p>Chưa có hạn thanh toán xác nhận.</p>}
       </section>
-      <section className="panel"><h2>Khoản cần thu</h2>{pending.length === 0 ? <p>Không còn khoản phải thu.</p> : pending.map(r => <div className="list-row" key={r.entry.id}><div><b>{r.entry.note || 'Giao dịch hộ'}</b><small>{dateVN(r.entry.date)} · {ledger.cards.find(c => c.id === r.entry.cardId)?.name} · Đã nhận {money(r.received)}</small></div><div className="right"><b>{money(r.remaining)}</b><button className="text-button" onClick={() => quickEntry('reimbursement', r.entry.id)}>Nhận tiền</button></div></div>)}</section>
-      <section className="panel"><div className="section-title"><h2>Báo cáo tháng</h2><input aria-label="Tháng báo cáo" type="month" value={month} onChange={e => setMonth(e.target.value || today.slice(0, 7))} /></div>
-        <div className="month-grid"><div><span>Chi tiêu cá nhân</span><b data-testid="personal">{money(monthly.personalSpend)}</b></div><div><span>Thanh toán hộ</span><b>{money(monthly.thirdPartySpend)}</b></div><div><span>Đã thu tiền mua hộ</span><b>{money(monthly.reimbursements)}</b></div><div><span>Cashback đã ghi có</span><b>{money(monthly.cashback)}</b></div><div><span>Hoa hồng cam kết</span><b>{money(monthly.commission)}</b></div><div><span>Phí/lãi thẻ</span><b>{money(monthly.cardFees)}</b></div><div><span>Cashback ròng</span><b data-testid="net-cashback">{money(monthly.netCashback)}</b></div></div>
-        {ledger.monthlyPersonalBudget !== null && <p className={monthly.personalSpend > ledger.monthlyPersonalBudget ? 'negative' : 'notice'}>Ngân sách chi cá nhân: {money(ledger.monthlyPersonalBudget)} · {monthly.personalSpend > ledger.monthlyPersonalBudget ? 'Vượt' : 'Còn'} {money(Math.abs(ledger.monthlyPersonalBudget - monthly.personalSpend))}</p>}
+      <section className="panel"><div className="section-title"><h2>Báo cáo hoạt động tháng</h2><input aria-label="Tháng báo cáo" type="month" value={month} onChange={e => setMonth(e.target.value || today.slice(0, 7))} /></div>
+        <div className="month-grid"><div><span>Thanh toán hộ</span><b>{money(monthly.thirdPartySpend)}</b></div><div><span>Đã thu tiền mua hộ</span><b>{money(monthly.reimbursements)}</b></div><div><span>Cashback đã ghi có</span><b>{money(monthly.cashback)}</b></div><div><span>Hoa hồng cam kết</span><b>{money(monthly.commission)}</b></div><div><span>Phí/lãi thẻ</span><b>{money(monthly.cardFees)}</b></div><div><span>Cashback ròng</span><b data-testid="net-cashback">{money(monthly.netCashback)}</b></div></div>
+        <details open={ledger.monthlyPersonalBudget!==null||ledger.entries.some(e=>e.kind==='personal'||e.kind==='cash_expense')}><summary>Dữ liệu chi cá nhân cũ (không thuộc quỹ)</summary><p>Chi cá nhân đã ghi cũ: <b data-testid="personal">{money(monthly.personalSpend)}</b></p>{ledger.monthlyPersonalBudget !== null && <p className={monthly.personalSpend > ledger.monthlyPersonalBudget ? 'negative' : 'notice'}>Ngân sách chi cá nhân: {money(ledger.monthlyPersonalBudget)} · {monthly.personalSpend > ledger.monthlyPersonalBudget ? 'Vượt' : 'Còn'} {money(Math.abs(ledger.monthlyPersonalBudget - monthly.personalSpend))}</p>}</details>
         <p className="muted">Tính từ mốc mở sổ. Tiền hoàn giảm chi tiêu vào tháng nhận. Khoản phải thu ban đầu không làm tăng chi tiêu hoặc lợi nhuận.</p></section>
       <section className="panel"><h2>Dư nợ từng thẻ</h2>{summary.cards.map(({card, outstanding, monthly: m}) => <div className="list-row" key={card.id}><div><b>{card.name}</b>{productName(card.profile) && <small>{productName(card.profile)}</small>}<small>{card.debtBasis === 'used-limit' ? 'Tạm tính theo hạn mức đã dùng' : card.debtBasis === 'unknown' ? 'Chưa có số dư ban đầu' : 'Theo sổ đã nhập'}</small><small>Tháng {month.slice(5)}/{month.slice(0, 4)} · Cashback {money(m.cashback)} · Hoa hồng {money(m.commission)} · Phí {money(m.cardFees)} · Ròng {money(m.netCashback)}</small></div><b>{outstanding !== null && outstanding < 0 ? <>Dư có<br/>{money(-outstanding)}</> : money(outstanding)}</b></div>)}</section>
+    </main>}
+    {tab === 'funding' && <main className="credit-funding">
+      <section className="panel"><h2>Người khác phải trả</h2><p className="muted">Các khoản mua hộ sau hoa hồng; không gồm phần tự bù.</p><strong data-testid="funding-others">{money(summary.outstandingReceivables)}</strong>{!pending.length&&<p>Không còn khoản phải thu.</p>}{pending.map(r=><div className="list-row" key={r.entry.id}><div><b>{r.entry.note||'Mua hộ'}</b><small>{ledger.cards.find(c=>c.id===r.entry.cardId)?.name} · {dateVN(r.entry.date)}</small></div><div className="right"><b>{money(r.remaining)}</b><button className="text-button" onClick={()=>quickEntry('reimbursement',r.entry.id)}>Nhận tiền</button></div></div>)}</section>
+      <section className="panel"><div className="section-title"><h2>Bản thân cần bù từ debit</h2><button className="subtle" onClick={()=>quickEntry('self_purchase')}>+ Mua cho mình</button></div><p className="muted">Không ghi ngân sách sinh hoạt. Chỉ theo dõi khoản phải tự chuyển trả vào quỹ tín dụng.</p><strong data-testid="funding-self">{money(summary.outstandingSelfFunding)}</strong>{!selfDue.length&&<p>Đã bù đủ các giao dịch đã ghi.</p>}{selfDue.map(r=><div className="list-row" key={r.entry.id}><div><b>{r.entry.note||'Mua cho mình'}</b><small>{ledger.cards.find(c=>c.id===r.entry.cardId)?.name} · {dateVN(r.entry.date)} · Đã bù {money(r.funded)}</small></div><div className="right"><b>{money(r.remaining)}</b><button className="text-button" onClick={()=>quickEntry('self_topup',r.entry.id)}>Bù debit</button></div></div>)}</section>
+      {selfSurplus.length>0&&<section className="panel"><h2>Tiền tự bù dư cần trả lại</h2><p>Do giao dịch được hoàn sau khi đã bù tiền. Khoản này không phải lãi.</p>{selfSurplus.map(r=><div className="list-row" key={r.entry.id}><b>{r.entry.note||'Mua cho mình'}</b><div className="right"><b>{money(r.surplus)}</b><button className="text-button" onClick={()=>quickEntry('self_return',r.entry.id)}>Trả lại</button></div></div>)}</section>}
+      <section className="panel"><h2>Chuyển vốn &amp; rút lãi</h2><p>Vốn vào: {money(summary.creditProfit.capitalIn)} · vốn ra: {money(summary.creditProfit.capitalOut)} · lãi đã rút: {money(summary.creditProfit.withdrawn)}</p><div className="actions"><button onClick={()=>quickEntry('capital_in')}>Bổ sung vốn</button><button className="subtle" onClick={()=>quickEntry('capital_out')}>Rút vốn</button><button className="subtle" onClick={()=>quickEntry('profit_draw')}>Rút lãi</button></div></section>
     </main>}
     {tab === 'entries' && <main><section className="panel"><h2>Ghi giao dịch</h2><form onSubmit={addEntry} key={formKey}>
       <label>Loại giao dịch<select value={kind} onChange={e => quickEntry(e.target.value as EntryKind)}>{entryKinds.map(k => <option key={k} value={k}>{labels[k]}</option>)}</select></label>
@@ -323,6 +344,9 @@ function App() {
         <option value="">Chọn khoản phải thu</option>
         {pending.map(r => <option value={r.entry.id} key={r.entry.id}>{r.entry.note || 'Mua hộ'} · {money(r.remaining)} · {dateVN(r.entry.date)} · {ledger.cards.find(c => c.id === r.entry.cardId)?.name}</option>)}
       </select></label>}
+      {missingSelf&&<p>Không có khoản tự bù hoặc bù dư tương ứng.</p>}
+      {(kind==='self_topup'||kind==='self_return')&&!missingSelf&&<label>Khoản tự bù<select aria-label="Khoản tự bù" name="referenceId" value={selectedReceivable} onChange={e=>setSelectedReceivable(e.target.value)} required><option value="">Chọn khoản</option>{(kind==='self_topup'?selfDue:selfSurplus).map(r=><option key={r.entry.id} value={r.entry.id}>{r.entry.note||'Mua cho mình'} · {money(kind==='self_topup'?r.remaining:r.surplus)}</option>)}</select></label>}
+      {withdrawalMax!==undefined&&<p className="muted">Khoản có thể rút theo số liệu đã biết: {money(withdrawalMax)}</p>}
       {missingRefund && <p>Không có giao dịch mua hàng còn có thể hoàn.</p>}
       {kind === 'refund' && !missingRefund && <label>Giao dịch mua gốc<select name="referenceId" value={selectedReceivable} onChange={e => setSelectedReceivable(e.target.value)} required>
         <option value="">Chọn giao dịch gốc</option>
@@ -332,14 +356,15 @@ function App() {
       {adjustment && <label>Hướng điều chỉnh<select name="direction"><option value="increase">Tăng</option><option value="decrease">Giảm</option></select></label>}
       <div className="fields">
         <label>Ngày<input name="date" type="date" defaultValue={openingReceivable ? ledger.openingDate : today} min={selected?.entry.date ?? ledger.openingDate} max={today} readOnly={openingReceivable} required /></label>
-        <label>Số tiền (VND)<MoneyInput key={selectedReceivable} name="amount" min={1} defaultValue={selected?.remaining} max={selected?.remaining} required /></label>
+        <label>Số tiền (VND)<MoneyInput key={selectedReceivable} name="amount" min={1} defaultValue={selectedAmount} max={selectedAmount??withdrawalMax} required /></label>
       </div>
       {needsCard.has(kind) && !missingCard && <label>Thẻ<select name="cardId" required defaultValue={ledger.cards.length === 1 ? ledger.cards[0].id : ''}><option value="">Chọn thẻ</option>{ledger.cards.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
       {kind === 'for_other' && <label>Hoa hồng / giảm tiền thu<MoneyInput name="commission" placeholder="0" /></label>}
-      <label>Ghi chú<input name="note" maxLength={500} placeholder="Ví dụ: vé máy bay mua hộ" /></label><button disabled={busy || missingCard || missingReceivable || missingRefund}>Lưu giao dịch</button></form></section>
-      <section className="panel"><h2>Lịch sử</h2>{ledger.entries.length === 0 && <p>Chưa có giao dịch.</p>}{[...ledger.entries].reverse().map(e => <div key={e.id} className="list-row"><div><b>{labels[e.kind]}</b><small>{dateVN(e.date)} · {ledger.cards.find(c => c.id === (e.cardId ?? byId.get(e.referenceId ?? '')?.cardId))?.name} {e.referenceId && byId.get(e.referenceId)?.note} {e.note}</small></div><div className="right"><b>{money(e.amount)}</b><button className="text-button danger" disabled={busy} onClick={() => { if (confirm('Xóa giao dịch này? Số dư sẽ được tính lại.')) void save({ ...ledger, entries: ledger.entries.filter(x => x.id !== e.id) }, 'Đã xóa giao dịch.'); }}>Xóa</button></div></div>)}</section>
+      <label>Ghi chú<input name="note" maxLength={500} placeholder="Ví dụ: vé máy bay mua hộ" /></label><button disabled={busy || missingCard || missingReceivable || missingRefund || missingSelf || withdrawalMax===0}>Lưu giao dịch</button></form></section>
+      <section className="panel"><h2>Lịch sử</h2>{ledger.entries.length === 0 && <p>Chưa có giao dịch.</p>}{[...ledger.entries].reverse().map(e => <div key={e.id} className="list-row"><div><b>{labels[e.kind]}</b><small>{dateVN(e.date)} · {ledger.cards.find(c => c.id === (e.cardId ?? byId.get(e.referenceId ?? '')?.cardId))?.name} {e.referenceId && byId.get(e.referenceId)?.note} {e.note}</small></div><div className="right"><b>{money(e.amount)}</b><button className="text-button danger" disabled={busy} onClick={() => { if (confirm('Xóa giao dịch này? Số dư sẽ được tính lại.')) void save({ ...ledger, entries: ledger.entries.filter(x => x.id !== e.id), ...(ledger.rewards?{rewards:{...ledger.rewards,facts:ledger.rewards.facts.filter(f=>f.entryId!==e.id)}}:{}) }, 'Đã xóa giao dịch.'); }}>Xóa</button></div></div>)}</section>
     </main>}
-    {tab === 'settings' && <main><GlanceSettings api={api} /><section className="panel"><h2>Mốc số dư ban đầu</h2><p className="muted">Nhập số tiền đang giữ tại ngày mở sổ, chưa trừ khoản dự phòng. Nếu đã ghi giao dịch, hãy dùng điều chỉnh để cập nhật số dư hiện tại.</p><form onSubmit={saveOpening} key={record.revision}><label>Ngày mở sổ<input name="openingDate" type="date" defaultValue={ledger.openingDate} max={today} required /></label><label>Tổng tiền trong tài khoản (VND)<MoneyInput name="openingCash" placeholder="Để trống nếu chưa rõ" defaultValue={ledger.openingCash ?? ''} min={-maxVnd} /></label><label>Ngân sách chi cá nhân hàng tháng (tùy chọn)<MoneyInput name="monthlyPersonalBudget" defaultValue={ledger.monthlyPersonalBudget ?? ''} /></label><button disabled={busy}>Lưu mốc số dư</button></form></section>
+    {tab === 'rewards' && <main><RewardsPanel ledger={ledger} busy={busy} save={save} /></main>}
+    {tab === 'settings' && <main><GlanceSettings api={api} /><section className="panel"><h2>Mốc số dư ban đầu</h2><p className="muted">Nhập số tiền đang giữ tại ngày mở sổ, chưa trừ khoản dự phòng. Nếu đã ghi giao dịch, hãy dùng điều chỉnh để cập nhật số dư hiện tại.</p><form onSubmit={saveOpening} key={record.revision}><label>Ngày mở sổ<input name="openingDate" type="date" defaultValue={ledger.openingDate} max={today} required /></label><label>Tổng tiền trong tài khoản (VND)<MoneyInput name="openingCash" placeholder="Để trống nếu chưa rõ" defaultValue={ledger.openingCash ?? ''} min={-maxVnd} /></label><details><summary>Ngân sách cá nhân cũ (không thuộc quỹ tín dụng)</summary><label>Ngân sách chi cá nhân hàng tháng (tùy chọn)<MoneyInput name="monthlyPersonalBudget" defaultValue={ledger.monthlyPersonalBudget ?? ''} /></label></details><button disabled={busy}>Lưu mốc số dư</button></form></section>
       <section className="panel"><div className="section-title"><h2>Thẻ tín dụng</h2><button className="subtle" onClick={() => { setEditingCard(null); setCardForm(true); }}>+ Thêm thẻ</button></div>
         <CardList key={record.revision} cards={ledger.cards} onEdit={card => { setEditingCard(card); setCardForm(true); }} />
         {cardForm && <form onSubmit={saveCard} key={editingCard ? 'edit:' + editingCard.id : 'new'} className="card-form"><h3>{editingCard ? 'Sửa thẻ' : 'Thêm thẻ'}</h3>

@@ -32,6 +32,7 @@ test('owner records daily flows, exports and safely restores the ledger on mobil
   await expect(page.getByText(/Nhập số đồng nguyên/)).toBeVisible();
   await cash.fill('30.000');
   await expect(page.getByText('30.000 ₫', { exact: true })).toBeVisible();
+  await page.getByText('Ngân sách cá nhân cũ (không thuộc quỹ tín dụng)',{exact:true}).click();
   await page.getByLabel(/Ngân sách chi cá nhân hàng tháng/).fill('2000');
   await button('Lưu mốc số dư').click();
   await expect(page.getByRole('status')).toContainText('Đã lưu mốc');
@@ -60,11 +61,13 @@ test('owner records daily flows, exports and safely restores the ledger on mobil
   await total('receivables', '10.500');
   await total('cash-after', '25.500');
   const collect = page.locator('.list-row').filter({ hasText: 'Sample ticket' }).getByRole('button', { name: 'Nhận tiền' });
+  await button('Chờ bù').click();
   await collect.click();
   await expect(amount).toHaveValue('9000');
   await saveEntry(4000);
   await total('cash', '34.000');
   await total('receivables', '6.500');
+  await button('Chờ bù').click();
   await collect.click();
   await expect(amount).toHaveValue('5000');
   await saveEntry(5000);
@@ -90,7 +93,7 @@ test('owner records daily flows, exports and safely restores the ledger on mobil
   await total('debt', '5.200');
   await total('free-cash', '26.500');
   await expect(page.locator('.list-row').filter({ hasText: 'Kiểm tra' })).toContainText('3.500');
-  await button('+ Chi cá nhân').click();
+  await choose('personal');
   await note.fill('Sample meal');
   await saveEntry(1200);
   await choose('cash_expense');

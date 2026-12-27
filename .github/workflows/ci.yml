@@ -29,7 +29,7 @@ jobs:
         with:
           repository: devsecopslonghn/card-credit-be
           # Pin the paired owner-ledger API revision tested by this frontend release.
-          ref: 2dd3ade8c3354f7881117f02a4f2c51c56e9aa21
+          ref: 74f6151937341fe033511ee1d1c7170f38187f8d
           path: backend-ci
           persist-credentials: false
       - run: npm ci --include=optional

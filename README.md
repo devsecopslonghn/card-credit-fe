@@ -1,8 +1,8 @@
 # Card Credit frontend
 
 Node 24.12+, npm ci and npm run dev with the sibling backend on port 4310.
-A Vietnamese mobile-first owner ledger with quick capture for personal
-expenses, purchases on behalf, reimbursements, actual cashback, card
+A Vietnamese mobile-first credit fund with quick capture for owner-funded
+purchases, purchases on behalf, reimbursements, actual cashback, card
 payments, and fees. Opening balances are snapshots; use adjustments rather
 than rewriting snapshots when reconciling later. The dashboard shows cash
 after reserving all known card debt; receivables are separate until collected.
@@ -59,3 +59,35 @@ link then stops working. The link cannot access the normal ledger, make
 MCP calls, or record transactions. Actual add-to-home-screen behavior must be
 checked on an iPhone; the browser integration tests exercise the mobile layout
 and private-link flow in Chromium.
+
+### Cashback tracking
+
+Open **Cashback** to view each card's reviewed policy version, conditions and
+bank source. Set the actual cycle dates and a verified end-of-day baseline
+for cap usage/eligible spend; leave fields unknown where the historical
+record is missing. A marked full baseline permits blank bucket values to
+mean zero. Do not use debt/used credit limit to reconstruct earlier rewards.
+For an existing card purchase add confirmed posting date, actual MCC,
+bank-classified category, eligibility, min-spend status and relevant
+channel/day selection/order. A purchase on another person's behalf is not
+assumed eligible. The calculator previews the next transaction without
+writing it. Actual cashback and clawbacks remain financial transactions;
+points and estimates are separate. A verified bank observation may be
+updated without touching money. The quick-view dashboard shows only
+aggregate estimates for complete direct-cashback cycles, separately from
+actual accounting. Net ledger assets include cash, receivables and card
+credit less debt; they are not distributable profit or a separate personal
+wallet. No existing balances are reclassified automatically.
+
+
+## Credit fund, not a household budget
+
+The overview prioritizes net assets, available cash after reserving debt,
+third-party receivables, owner funding due and retained actual profit.
+Chờ bù separates who owes the fund: other people or the owner’s debit
+account. Record purchases for yourself, actual debit top-ups and returns of
+excess funding after a refund. Capital contributions/withdrawals and realised
+profit withdrawals have separate entries, never personal spending categories.
+Legacy personal entries and budgets remain preserved for historical compatibility.
+The private iPhone glance uses the same aggregate calculations; reward
+estimates and points are not treated as cash or withdrawable profit.
