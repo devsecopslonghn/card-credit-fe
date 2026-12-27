@@ -28,8 +28,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: devsecopslonghn/card-credit-be
-          # Pin the paired starter API revision tested by this frontend release.
-          ref: 4fbd5fa3b2a91c93aa029e5e38de822a61c565b6
+          # Pin the paired owner-ledger API revision tested by this frontend release.
+          ref: 3e973090e58daa4f3241bf4d218ab55fea33d124
           path: backend-ci
           persist-credentials: false
       - run: npm ci --include=optional
