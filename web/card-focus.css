@@ -1,0 +1,27 @@
+.focus-summary{display:flex;justify-content:space-between;gap:.5rem;color:#516a59;font-size:.76rem;margin:.4rem 0}
+.focus-note{display:block;font-size:.73rem!important;color:#526c5b;margin:.3rem 0 .5rem}
+.focus-list{display:grid;gap:.55rem}
+.focus-card.list-row{display:grid;gap:.5rem;border:1px solid #dce6da;border-radius:13px;padding:.72rem!important;max-width:100%;min-width:0;background:#fcfdfb}
+.focus-card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:.5rem}
+.focus-card-head>b{font-size:.95rem;overflow-wrap:anywhere}
+.focus-card-head>div{text-align:right;flex-shrink:0;max-width:52%}
+.focus-card-head>div>b{font-size:1rem;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.focus-card-head small,.focus-dates small,.focus-reward small{font-size:.71rem!important;display:block;color:#516a59;line-height:1.25}
+.focus-dates{display:grid;grid-template-columns:1fr 1fr;gap:.4rem}
+.focus-dates>div{min-width:0;background:#edf4ee;border-radius:9px;padding:.45rem .5rem}
+.focus-dates span,.focus-reward>span{display:block;font-size:.69rem;color:#4e6959}
+.focus-dates b{display:block;font-size:.92rem;font-variant-numeric:tabular-nums}
+.focus-urgent{color:#a51f2e!important}
+.focus-reward{display:grid;grid-template-columns:1fr auto;gap:.25rem .3rem;align-items:center;padding-top:.25rem}
+.focus-reward b{font-size:.84rem;text-align:right}
+.focus-reward .focus-full{color:#1b7146}
+.focus-track{grid-column:1/-1;background:#e4ece3;height:7px;border-radius:99px;overflow:hidden}
+.focus-track>span{display:block;height:100%;border-radius:inherit;background:#318555}
+.focus-reward small,.focus-bucket{grid-column:1/-1}
+.focus-bucket{display:grid;gap:.2rem}
+@media(min-width:700px){.focus-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.focus-overview-summary{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;width:100%;text-align:left;padding:.65rem .75rem;background:#fdfefb;color:#153e2b;border:1px solid #dce6da;border-radius:14px}
+.focus-overview-summary>div{min-width:0}
+.focus-overview-summary>div+div{border-left:1px solid #dce6da;padding-left:.6rem}
+.focus-overview-summary span,.focus-overview-summary small{display:block;font-size:.69rem;color:#536d5e;font-weight:500;line-height:1.3}
+.focus-overview-summary b{display:block;font-size:.95rem;line-height:1.35;overflow-wrap:anywhere}

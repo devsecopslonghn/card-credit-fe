@@ -6,6 +6,8 @@ import { CardList, ProfileEditor, productName, profileError, readProfile } from 
 import { sensitiveText } from '../shared/validation';
 import { RewardsPanel } from './rewards';
 import { Glance, GlanceSettings } from './glance';
+import { CardFocusList } from './card-focus';
+import { paymentSchedule, rewardProgress, resolveTracking, nominalRewardEnd } from '../shared/tracking';
 import './styles.css';
 
 const vnd = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 });
@@ -190,11 +192,6 @@ function App() {
   const selfSurplus=summary.selfFunding.filter(p=>p.surplus>0);
   const selectedSelf=(kind==='self_topup'?selfDue:kind==='self_return'?selfSurplus:[]).find(p=>p.entry.id===selectedReceivable);
   const today = todayVN();
-  const dueCards = ledger.cards
-    .filter((c): c is Card & { dueDate: string; dueAsOf: string; dueAmount: number } =>
-      !!c.dueDate && !!c.dueAsOf && c.dueAsOf <= today && c.dueAmount !== null)
-    .sort((a, b) => Number(!a.dueAmount) - Number(!b.dueAmount) || a.dueDate.localeCompare(b.dueDate));
-  const unverified = ledger.cards.length - dueCards.length;
   const estimated = ledger.cards.some(c => c.debtBasis === 'used-limit');
   const refund = kind === 'refund' ? summary.refundable.find(p => p.entry.id === selectedReceivable) : undefined;
   const selected = refund ?? selectedSelf ?? pending.find(r => r.entry.id === selectedReceivable);
@@ -234,6 +231,15 @@ function App() {
       debtBasis: openingDebt === null ? 'unknown' : f.get('debtBasis') === 'used-limit' ? 'used-limit' : 'outstanding',
       statementDay: f.get('statementDay') ? Number(f.get('statementDay')) : null, dueDate: nullableText(f.get('dueDate')),
       dueAmount, dueAsOf: nullableText(f.get('dueAsOf')) };
+    const payDays=f.get('paymentDays')?Number(f.get('paymentDays')):null;
+    const observationStatus=f.get('observationStatus');
+    const observationDate=nullableText(f.get('observationDate'));
+    const observationEnd=nullableText(f.get('observationEnd'));
+    if(observationStatus&&(!observationDate||!['full','zero'].includes(String(observationStatus))))return invalid('Cần ngày xác nhận tiến độ cashback.');
+    if(editingCard?.tracking||(editingCard&&(resolveTracking(editingCard).tracking.paymentDays!==null||resolveTracking(editingCard).tracking.observation!==null))||payDays!==null||observationStatus){
+      card.tracking={paymentDays:payDays,observation:observationStatus==='full'||observationStatus==='zero'?
+       {status:observationStatus,asOf:observationDate!,cycleEnd:observationEnd??nominalRewardEnd(card.name,card.statementDay,observationDate!)}:null};
+    }
     if (!card.name) return invalid('Hãy nhập tên gợi nhớ cho thẻ.');
     if ((card.dueDate || card.dueAmount !== null || card.dueAsOf) && (!card.dueDate || card.dueAmount === null || !card.dueAsOf)) {
       return invalid('Cần đủ hạn thanh toán, số tiền còn đến hạn và ngày kiểm tra. Nếu chưa có sao kê, để trống cả ba ô.');
@@ -311,17 +317,8 @@ function App() {
       <section className="stats"><div><span>Tiền đang giữ</span><b data-testid="cash">{money(summary.cash)}</b></div><div><span>{summary.missingDebt || !ledger.cards.length ? 'Dư nợ đã biết' : estimated ? 'Dư nợ tạm tính' : 'Dự phòng trả thẻ'}</span><b data-testid="debt">{money(ledger.cards.length > summary.missingDebt ? summary.knownDebt : null)}</b></div><div><span>Người khác còn nợ</span><b data-testid="receivables">{money(summary.outstandingReceivables)}</b></div><div><span>Bản thân cần bù</span><b data-testid="self-due">{money(summary.outstandingSelfFunding)}</b></div></section>
       <section className="panel profit-focus"><div className="section-title"><h2>Lãi từ ngày mở sổ</h2><button className="subtle" onClick={()=>quickEntry('profit_draw')}>Rút lãi</button></div><div className="month-grid"><div><span>Lãi ròng thực nhận</span><b data-testid="profit-realised">{money(summary.creditProfit.realised)}</b></div><div><span>Lãi đã rút</span><b data-testid="profit-drawn">{money(summary.creditProfit.withdrawn)}</b></div><div><span>Lãi chưa rút</span><b data-testid="profit-retained">{money(summary.creditProfit.retained)}</b></div><div><span>Lãi có thể rút sau dự phòng</span><b>{money(summary.creditProfit.withdrawable)}</b></div></div><p className="muted">Vốn ròng mở sổ chưa xác định phần lãi cũ. Chỉ cashback đã thực nhận được tính; điểm và dự kiến không tính.</p></section>
       <div className="actions quick"><button onClick={() => quickEntry('self_purchase')}>+ Mua cho mình</button><button onClick={() => quickEntry('for_other')}>+ Mua hộ</button><button onClick={() => quickEntry('cashback_card')}>+ Cashback</button><button onClick={() => quickEntry('card_payment')}>+ Trả thẻ</button></div>
-      <section className="panel"><div className="section-title"><h2>Đến hạn thanh toán</h2><button className="subtle" onClick={() => navigate('settings')}>Cập nhật sao kê</button></div>
-        <p className="muted">Số tiền xác nhận lần cuối tại ngân hàng, không tự suy ra từ dư nợ.</p>
-        {dueCards.map(card => <div className="list-row" key={card.id}>
-          <div><b>{card.name}</b>
-            <small>Hạn {dateVN(card.dueDate)} · Kiểm tra {dateVN(card.dueAsOf)}</small>
-            {card.dueAmount > 0 && card.dueDate <= today && <small className="negative">{card.dueDate === today ? 'Đến hạn hôm nay' : 'Đã qua hạn trên sao kê'}</small>}
-          </div>
-          <b className={card.dueAmount > 0 && card.dueDate <= today ? 'negative' : ''}>{money(card.dueAmount)}</b>
-        </div>)}
-        {unverified > 0 && <p className="muted">{unverified} thẻ chưa có đủ hạn, số tiền và ngày kiểm tra.</p>}
-        {!ledger.cards.length && <p>Chưa có hạn thanh toán xác nhận.</p>}
+      <section className="panel"><div className="section-title"><h2>Thẻ · Hạn &amp; cashback</h2><button className="subtle" onClick={() => navigate('settings')}>Cập nhật sao kê</button></div>
+        <CardFocusList asOf={today} cards={summary.cards.map(({card,outstanding})=>({name:card.name,outstanding,debtBasis:card.debtBasis,dueDate:card.dueDate,dueAsOf:card.dueAsOf,dueAmount:card.dueAmount,schedule:paymentSchedule(card,today),rewardProgress:rewardProgress(ledger,card,today)}))}/>
       </section>
       <section className="panel"><div className="section-title"><h2>Báo cáo hoạt động tháng</h2><input aria-label="Tháng báo cáo" type="month" value={month} onChange={e => setMonth(e.target.value || today.slice(0, 7))} /></div>
         <div className="month-grid"><div><span>Thanh toán hộ</span><b>{money(monthly.thirdPartySpend)}</b></div><div><span>Đã thu tiền mua hộ</span><b>{money(monthly.reimbursements)}</b></div><div><span>Cashback đã ghi có</span><b>{money(monthly.cashback)}</b></div><div><span>Hoa hồng cam kết</span><b>{money(monthly.commission)}</b></div><div><span>Phí/lãi thẻ</span><b>{money(monthly.cardFees)}</b></div><div><span>Cashback ròng</span><b data-testid="net-cashback">{money(monthly.netCashback)}</b></div></div>
@@ -373,8 +370,13 @@ function App() {
           <label>Loại số liệu<select name="debtBasis" defaultValue={editingCard?.debtBasis === 'used-limit' ? 'used-limit' : 'outstanding'}><option value="outstanding">Dư nợ thực tế</option><option value="used-limit">Hạn mức đã dùng (ước tính)</option></select></label>
           <p className="muted">Không thay dư nợ mở sổ bằng số dư hôm nay nếu đã ghi giao dịch; ghi điều chỉnh thay vào đó.</p>
           <p className="muted">Nếu có sao kê, nhập đủ hạn thanh toán, số tiền còn đến hạn (kể cả 0) và ngày kiểm tra tại ngân hàng.</p>
-          <div className="fields"><label>Ngày sao kê hàng tháng<input name="statementDay" type="number" inputMode="numeric" min="1" max="31" defaultValue={editingCard?.statementDay ?? ''} /></label><label>Hạn thanh toán thực tế<input name="dueDate" type="date" defaultValue={editingCard?.dueDate ?? ''} /></label></div>
+          <div className="fields"><label>Ngày sao kê hàng tháng<input name="statementDay" type="number" inputMode="numeric" min="1" max="31" defaultValue={editingCard?resolveTracking(editingCard).statementDay??'':''} /></label><label>Hạn thanh toán thực tế<input name="dueDate" type="date" defaultValue={editingCard?.dueDate ?? ''} /></label></div>
           <div className="fields"><label>Số tiền còn đến hạn<MoneyInput name="dueAmount" defaultValue={editingCard?.dueAmount ?? ''} /></label><label>Ngày kiểm tra sao kê<input name="dueAsOf" type="date" max={today} defaultValue={editingCard?.dueAsOf ?? ''} /></label></div>
+          <div className="fields"><label>Số ngày từ sao kê đến hạn<input name="paymentDays" type="number" min="1" max="60" defaultValue={editingCard?resolveTracking(editingCard).tracking.paymentDays??'':''}/></label>
+          <label>Tiến độ cashback chủ thẻ xác nhận<select name="observationStatus" defaultValue={editingCard?resolveTracking(editingCard).tracking.observation?.status??'':''}><option value="">Chưa rõ</option><option value="full">Đã full</option><option value="zero">0 · chưa có thưởng</option></select></label>
+          <label>Ngày xác nhận cashback<input name="observationDate" type="date" max={today} defaultValue={editingCard?resolveTracking(editingCard).tracking.observation?.asOf??'':''}/></label>
+          <label>Chốt kỳ cashback (nếu biết)<input name="observationEnd" type="date" defaultValue={editingCard?resolveTracking(editingCard).tracking.observation?.cycleEnd??'':''}/></label></div>
+          <p className="muted">Ngày hạn theo lịch chỉ là dự kiến. Trạng thái cashback do chủ thẻ báo, không cộng vào tiền và lãi thực nhận.</p>
           <ProfileEditor profile={editingCard?.profile} today={today} />
           <div className="actions"><button disabled={busy}>Lưu thẻ</button><button type="button" className="subtle" onClick={() => setCardForm(false)}>Hủy</button></div></form>}
       </section>

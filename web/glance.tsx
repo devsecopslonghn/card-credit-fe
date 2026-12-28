@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { GlanceOverview } from '../shared/glance';
 import './glance.css';
+import { CardFocusList, CardFocusSummary } from './card-focus';
 
 const currency = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 });
 const money = (value: number | null) => value === null ? 'Chưa rõ' : currency.format(value);
@@ -57,8 +58,6 @@ export function Glance() {
     };
   }, [key, refresh]);
 
-  const due = data?.cards.filter(c => c.dueDate && c.dueAsOf && c.dueAmount !== null)
-    .sort((a,b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? '')) ?? [];
   const estimated = Boolean(data?.cards.some(c => c.debtBasis === 'used-limit'));
   return <div className="glance-shell">
     <header className="glance-head">
@@ -75,6 +74,7 @@ export function Glance() {
           <div className="glance-divider" />
           <div className="glance-projection"><span>Tiền sau dự phòng trả thẻ</span><b data-testid="glance-free">{money(data.freeCash)}</b></div>
         </section>
+        <CardFocusSummary cards={data.cards} asOf={data.asOf}/>
         <section className="glance-grid" aria-label="Số dư">
           <article><span>Tiền đang giữ</span><b data-testid="glance-cash">{money(data.cash)}</b></article>
           <article><span>{data.missingDebt || !data.cardCount ? 'Dư nợ đã biết' : estimated ? 'Dư nợ tạm tính' : 'Tổng dư nợ'}</span><b data-testid="glance-debt">{money(data.cardCount > data.missingDebt ? data.knownDebt : null)}</b></article>
@@ -88,19 +88,9 @@ export function Glance() {
           <div className="glance-row"><span>Đã rút lãi</span><b>{money(data.creditProfit.withdrawn)}</b></div>
           {!!data.selfFundingSurplus&&<p className="glance-muted">Tự bù dư cần trả lại: {money(data.selfFundingSurplus)}</p>}
         </div>}
-        <div className="glance-section">
-          <div className="glance-section-title"><h2>Hạn thanh toán</h2><span>{due.length}/{data.cardCount} đã kiểm tra</span></div>
-          {!due.length && <p className="glance-muted">Chưa có sao kê được xác nhận.</p>}
-          {due.map((c,i) => <div className="glance-row" key={i}>
-            <div><b>{c.name}</b><small>Hạn {date(c.dueDate!)} · Ktra {date(c.dueAsOf!)}</small></div>
-            <b className={c.dueAmount! > 0 && c.dueDate! <= data.asOf ? 'glance-overdue' : ''}>{money(c.dueAmount)}</b>
-          </div>)}
-          {data.cardCount > due.length && <p className="glance-muted">{data.cardCount - due.length} thẻ chưa có đủ thông tin sao kê. Không coi là đã trả.</p>}
-        </div>
-        <div className="glance-section">
-          <div className="glance-section-title"><h2>Dư nợ từng thẻ</h2><span>{data.cardCount} thẻ</span></div>
-          {data.cards.map((c,i) => <div className="glance-row" key={i}><div><b>{c.name}</b><small>{c.debtBasis === 'used-limit' ? 'Ước tính' : c.outstanding === null ? 'Chưa rõ' : 'Theo sổ'}</small></div>
-            <b>{c.outstanding !== null && c.outstanding < 0 ? 'Dư có ' + money(-c.outstanding) : money(c.outstanding)}</b></div>)}
+        <div className="glance-section" id="card-focus">
+          <div className="glance-section-title"><h2>Thẻ · Hạn &amp; cashback</h2><span>{data.cardCount} thẻ</span></div>
+          <CardFocusList cards={data.cards} asOf={data.asOf}/>
         </div>
         <div className="glance-section">
           <div className="glance-section-title"><h2>Tháng {data.asOf.slice(5,7)}</h2><span>Từ mốc mở sổ</span></div>
