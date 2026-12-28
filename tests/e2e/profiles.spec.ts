@@ -42,8 +42,8 @@ test('public product references stay optional, searchable and private on mobile'
   try {
     await page.setViewportSize({ width: 360, height: 800 });
     await page.goto('/');
-    await page.getByLabel('Khóa truy cập').fill(key);
-    await button('Đăng nhập').click();
+
+    await button('Đăng nhập bằng Keycloak').click();
     await button('Thiết lập').click();
     await button('+ Thêm thẻ').click();
     await field('Tên thẻ (không nhập số thẻ)').fill('Thẻ mẫu hồ sơ');

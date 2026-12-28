@@ -16,8 +16,8 @@ test('iPhone-sized private dashboard sees live balances without owner session, l
   const dash = await guest.newPage();
   try {
     await page.goto('/');
-    await page.getByLabel('Khóa truy cập').fill(key);
-    await page.getByRole('button', {name:'Đăng nhập'}).click();
+
+    await page.getByRole('button', {name:'Đăng nhập bằng Keycloak'}).click();
     await page.getByRole('button', {name:'Thiết lập', exact:true}).click();
     page.on('dialog', dialog => dialog.accept());
     await expect(page.getByRole('button',{name:'Tạo link riêng'})).toBeEnabled();

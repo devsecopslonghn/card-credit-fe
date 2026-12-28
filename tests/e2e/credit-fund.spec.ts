@@ -10,7 +10,7 @@ test('mobile credit fund separates own debit funding and realised profit withdra
  const button=(name:string)=>page.getByRole('button',{name,exact:true});
  try{
   await page.setViewportSize({width:390,height:844});
-  await page.goto('/');await page.getByLabel('Khóa truy cập').fill('synthetic-test-key-not-a-production-secret');await button('Đăng nhập').click();
+  await page.goto('/');await button('Đăng nhập bằng Keycloak').click();
   await expect(page.getByTestId('net-assets')).toContainText('800.000');
   await button('+ Mua cho mình').click();
   await page.getByLabel('Số tiền (VND)').fill('100000');await page.getByLabel('Ghi chú').fill('Synthetic own charge');
