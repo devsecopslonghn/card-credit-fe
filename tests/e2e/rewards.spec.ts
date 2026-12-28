@@ -56,6 +56,8 @@ test('reward cycle and evidence forecast on mobile without changing actual balan
     await expect(page.getByTestId('free-cash')).toContainText('900.000');
     await expect(page.getByTestId('net-assets')).toContainText('900.000');
     await expect(page.getByTestId('net-cashback')).toContainText('0');
+    await expect(page.getByTestId('card-focus-list')).toContainText('20.000 ₫/1.000.000 ₫');
+    await expect(page.getByTestId('card-focus-list')).toContainText('còn 980.000 ₫');
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
   }finally{
     const current=await (await request.get('/api/ledger',auth)).json() as LedgerRecord;

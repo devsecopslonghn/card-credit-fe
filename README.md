@@ -91,3 +91,10 @@ profit withdrawals have separate entries, never personal spending categories.
 Legacy personal entries and budgets remain preserved for historical compatibility.
 The private iPhone glance uses the same aggregate calculations; reward
 estimates and points are not treated as cash or withdrawable profit.
+
+Card focus combines each card's debt, nominal statement schedule, confirmed
+statement amount/date or calendar estimate, and owner-reported reward
+progress. A full or zero report is dated and never credits money. It expires
+when the known reward cycle ends or later relevant activity makes it stale.
+Bank observations keep their verification date. Complete reward calculations
+show actual cap usage per bucket without summing overlapping caps.
