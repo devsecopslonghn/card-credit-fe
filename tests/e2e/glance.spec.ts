@@ -44,6 +44,24 @@ test('iPhone-sized private dashboard sees live balances without owner session, l
     expect((await request.put('/api/ledger', { ...auth, data: { revision: current.revision, ledger: { ...current.ledger, openingCash: 32000 } } })).status()).toBe(200);
     await dash.getByRole('button', { name: 'Làm mới dữ liệu' }).click();
     await expect(dash.getByTestId('glance-free')).toContainText('27.000');
+    // Prior-cycle zero must not be silently carried into a later statement;
+    // an unresolved positive remains visible as a last-known obligation.
+    const oldDate=new Date(Date.parse(today)-40*86400000).toISOString().slice(0,10);
+    const now=await(await request.get('/api/ledger',auth)).json() as LedgerRecord;
+    const staleCards=[{...now.ledger.cards[0],dueDate:oldDate,dueAsOf:oldDate,dueAmount:0},
+      {...now.ledger.cards[0],id:'old-positive',name:'Thẻ cũ còn phải trả',openingDebt:0,dueDate:oldDate,dueAsOf:oldDate,dueAmount:1200}];
+    expect((await request.put('/api/ledger',{...auth,data:{revision:now.revision,ledger:{...now.ledger,cards:staleCards}}})).status()).toBe(200);
+    await dash.getByRole('button',{name:'Làm mới dữ liệu'}).click();
+    await expect(dash.getByText('0/2 hạn đã đối chiếu')).toBeVisible();
+    const stale=dash.locator('.focus-card').filter({hasText:'Thẻ mẫu'});
+    await expect(stale).toContainText('Cần đối chiếu kỳ mới');
+    await expect(stale).toContainText('lần trước còn phải trả 0 ₫');
+    const outstanding=dash.locator('.focus-card').filter({hasText:'Thẻ cũ còn phải trả'});
+    await expect(outstanding).toContainText('1.200 ₫');
+    await expect(outstanding).toContainText('Cần đối chiếu kỳ mới');
+    const refreshed=await(await request.get('/api/ledger',auth)).json() as LedgerRecord;
+    expect((await request.put('/api/ledger',{...auth,data:{revision:refreshed.revision,ledger:{...refreshed.ledger,cards:[now.ledger.cards[0]]}}})).status()).toBe(200);
+
     await page.getByRole('button',{name:'Đổi link riêng'}).click();
     await expect(input).toBeVisible();
     const rotated = await input.inputValue();
