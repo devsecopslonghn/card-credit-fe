@@ -15,8 +15,8 @@ test('reward cycle and evidence forecast on mobile without changing actual balan
   try{
     await page.setViewportSize({width:390,height:844});
     await page.goto('/');
-    await page.getByLabel('Khóa truy cập').fill('synthetic-test-key-not-a-production-secret');
-    await button('Đăng nhập').click();
+
+    await button('Đăng nhập bằng Keycloak').click();
     await expect(page.getByTestId('cash')).toContainText('1.000.000');
     await expect(page.getByTestId('debt')).toContainText('100.000');
     await button('Cashback').click();

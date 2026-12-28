@@ -32,12 +32,10 @@ test('missing and estimated debt, stale edits across tabs and revoked sessions',
   try {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto('/');
-    const signIn = page.getByRole('button', { name: 'Đăng nhập' });
-    await page.getByLabel('Khóa truy cập').fill('wrong');
-    await signIn.click();
-    await expect(page.getByRole('alert')).toContainText(/Khóa truy cập không đúng/);
+    const signIn = page.getByRole('button', { name: 'Đăng nhập bằng Keycloak' });
+    await expect(page.locator('input[type=password]')).toHaveCount(0);
     expect((await context.request.get(path)).status()).toBe(401);
-    await page.getByLabel('Khóa truy cập').fill(key);
+
     await signIn.click();
     await expect(page.getByTestId('cash')).toContainText('30.000');
     await expect(page.getByTestId('free-cash')).toHaveText('Chưa rõ');
@@ -77,7 +75,7 @@ test('missing and estimated debt, stale edits across tabs and revoked sessions',
     await page.getByRole('button', { name: 'Đăng xuất' }).click();
     await expect(signIn).toBeVisible();
     expect((await replay()).status()).toBe(401);
-    await expect(second.getByRole('button', { name: 'Đăng nhập' })).toBeVisible();
+    await expect(second.getByRole('button', { name: 'Đăng nhập bằng Keycloak' })).toBeVisible();
   } finally {
     await reset(emptyLedger());
   }

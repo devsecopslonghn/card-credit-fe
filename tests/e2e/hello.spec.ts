@@ -24,8 +24,8 @@ test('owner records daily flows, exports and safely restores the ledger on mobil
 
   await page.goto('/');
   expect((await request.get('/api/ledger')).status()).toBe(401);
-  await page.getByLabel('Khóa truy cập').fill('synthetic-test-key-not-a-production-secret');
-  await button('Đăng nhập').click();
+
+  await button('Đăng nhập bằng Keycloak').click();
   await button('Thiết lập mốc').click();
   const cash = page.getByLabel('Tổng tiền trong tài khoản (VND)');
   await cash.fill('3e4');
@@ -146,6 +146,6 @@ test('owner records daily flows, exports and safely restores the ledger on mobil
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
   await button('Đăng xuất').click();
-  await expect(button('Đăng nhập')).toBeVisible();
+  await expect(button('Đăng nhập bằng Keycloak')).toBeVisible();
   expect((await context.request.get('/api/ledger')).status()).toBe(401);
 });

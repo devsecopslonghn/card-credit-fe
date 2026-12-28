@@ -74,7 +74,7 @@ async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
 function explain(error: unknown) {
   if (!(error instanceof ApiError)) return 'Không thể kết nối. Tải lại sổ và kiểm tra trước khi nhập lại.';
   switch (error.status) {
-    case 401: return 'Khóa truy cập không đúng.';
+    case 401: return 'Vui lòng đăng nhập lại qua Keycloak.';
     case 403: return 'Yêu cầu bị từ chối. Hãy mở lại đúng địa chỉ của sổ.';
     case 413: return 'Sổ vượt giới hạn 8 MB. Dữ liệu cũ vẫn được giữ.';
     case 429: return 'Đã thử quá nhiều lần. Vui lòng chờ một phút rồi thử lại.';
@@ -135,16 +135,6 @@ function App() {
     channel.onmessage = () => window.location.reload();
     return () => channel.close();
   }, []);
-  async function login(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    setBusy(true); setError('');
-    try {
-      await api('/api/session', { method: 'POST', body: JSON.stringify({ token: form.get('token') }) });
-      await reload();
-    } catch (e) { setError(explain(e)); }
-    finally { setBusy(false); }
-  }
   async function save(ledger: Ledger, message: string) {
     if (!record || busy) return false;
     setBusy(true); setError(''); setNotice('');
@@ -181,7 +171,9 @@ function App() {
   }
   if (loading) return <main className="login"><h1>Card Credit</h1><p>Đang kiểm tra phiên đăng nhập…</p></main>;
   if (!record) return <main className="login"><div className="brand">CC / CREDIT FUND</div><h1>Kiểm soát<br/>dòng tiền.</h1><p>Dữ liệu tài chính dành riêng cho chủ sở hữu.</p>
-    <form onSubmit={login}><label>Khóa truy cập<input name="token" type="password" required autoComplete="current-password" /></label><button disabled={busy}>Đăng nhập</button></form>
+    <button type="button" onClick={() => window.location.assign('/api/oidc/login')}>Đăng nhập bằng Keycloak</button>
+    {!error && new URLSearchParams(window.location.search).get('login') === 'failed' &&
+      <p className="error" role="alert">Không thể đăng nhập. Hãy kiểm tra tài khoản được cấp quyền và thử lại.</p>}
     {error && <p className="error" role="alert">{error}</p>}</main>;
 
   const ledger = record.ledger;
